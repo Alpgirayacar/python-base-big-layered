@@ -1,0 +1,194 @@
+{% extends "layout.html" %}
+{% import "_ui.html" as ui %}
+{% from "_messages.html" import error_box, error_catalog %}
+{% set status_names = {"draft": "Taslak", "published": "Yayında"} %}
+{% block title %}{{ "Yazıyı düzenle" if article else "Yeni yazı" }}{% endblock %}
+{% block head %}<script src="{{ url_for('static', filename='editor.js') }}" defer></script>{% endblock %}
+{% block content %}
+{% call ui.header("Yazıyı düzenle" if article else "Yeni yazı", url_for('articles.index'), "Yazılar") %}
+{%- if article %}{{ ui.badge(article.status, status_names) }}{% endif %}
+{%- endcall %}
+{{ error_box(error) }}
+{{ error_catalog() }}
+
+<form method="post" enctype="multipart/form-data"
+      action="{{ url_for('articles.update', slug=article.slug) if article else url_for('articles.create') }}"
+      class="card form-card editor-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <fieldset class="form-section">
+    <legend>Belgeden içe aktar</legend>
+    <p class="hint">DOCX ya da PDF dosyası seçin; başlık (boşsa) ve metin aşağıya aktarılır. Hiçbir şey kaydedilmez.</p>
+    <div class="import-box">
+      <input type="file" id="import-file" aria-label="İçe aktarılacak belge" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+      <button type="button" id="import-button" class="btn btn-secondary btn-sm"
+              data-url="{{ url_for('articles.import_document') }}"
+              data-busy="İçe aktarılıyor…" data-done="Belge içe aktarıldı." data-empty="Önce bir dosya seçin.">Belgeden içe aktar</button>
+      <span id="import-status" class="import-status" role="status"></span>
+    </div>
+  </fieldset>
+
+  <fieldset class="form-section">
+    <legend>Yazı</legend>
+    <div class="form-group">
+      <label for="field-title">Başlık</label>
+      <input type="text" name="title" id="field-title" value="{{ data.title }}" required maxlength="300">
+    </div>
+    <div class="form-group">
+      <label for="f-slug">Kısa ad (slug)</label>
+      <input type="text" id="f-slug" name="slug" value="{{ data.slug }}" maxlength="200" pattern="[a-z0-9]+(-[a-z0-9]+)*">
+      <span class="hint">Boş bırakılırsa başlıktan üretilir.</span>
+    </div>
+    <div class="form-group">
+      <label for="f-summary">Özet</label>
+      <textarea id="f-summary" name="summary" rows="3" maxlength="500">{{ data.summary }}</textarea>
+    </div>
+    <div class="form-group">
+      <label for="f-status">Durum</label>
+      <select id="f-status" name="status">
+        {% for s in statuses %}<option value="{{ s }}" {% if s == data.status %}selected{% endif %}>{{ status_names[s] }}</option>{% endfor %}
+      </select>
+    </div>
+  </fieldset>
+
+  <fieldset class="form-section">
+    <legend>Metin</legend>
+    <div class="form-group">
+      <label for="field-body">Metin (HTML)</label>
+      <div class="md-toolbar" role="toolbar" aria-label="Biçimlendirme" data-target="field-body">
+        <button type="button" class="md-btn" data-wrap="p">Paragraf</button>
+        <button type="button" class="md-btn" data-wrap="h2">H2</button>
+        <button type="button" class="md-btn" data-wrap="h3">H3</button>
+        <button type="button" class="md-btn" data-wrap="strong">Kalın</button>
+        <button type="button" class="md-btn" data-wrap="em">İtalik</button>
+        <button type="button" class="md-btn" data-wrap="blockquote">Alıntı</button>
+        <button type="button" class="md-btn" data-wrap="ul">Liste</button>
+        <button type="button" class="md-btn" data-wrap="a" data-prompt="Bağlantı adresi (https://…)">Bağlantı</button>
+      </div>
+      <textarea name="body_html" id="field-body" rows="20" class="code-input">{{ data.body_html }}</textarea>
+    </div>
+    {% if article and article.body_html %}
+    <details>
+      <summary>Kayıtlı metnin önizlemesi</summary>
+      <div class="preview">
+        {#- |safe is allowed ONLY here: body_html comes from the backend, which cleans every
+            article body with an allow-list HTML sanitizer (nh3) before storing it. -#}
+        {{ article.body_html|safe }}
+      </div>
+    </details>
+    {% endif %}
+  </fieldset>
+
+  <fieldset class="form-section">
+    <legend>Sınıflandırma</legend>
+    <div class="form-group">
+      <label for="f-category">Kategori</label>
+      <select id="f-category" name="category">
+        <option value="">— Yok —</option>
+        {% for c in categories %}<option value="{{ c.slug }}" {% if c.slug == data.category %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="f-tags">Etiketler</label>
+      <select id="f-tags" name="tags" multiple size="8">
+        {% for t in all_tags %}<option value="{{ t.slug }}" {% if t.slug in data.tags %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+      </select>
+      <span class="hint">Ctrl (Mac'te Cmd) ile birden çok seçin.</span>
+    </div>
+    <div class="form-group">
+      <span class="form-label">Yazarlar</span>
+      <span class="hint">İşaretleyin; sıra numarası küçük olan önce gelir.</span>
+      {% if all_authors %}
+      <ul class="pick-list">
+        {% for a in all_authors %}
+        <li class="pick-row">
+          <label class="checkbox-label"><input type="checkbox" name="authors" value="{{ a.slug }}" {% if a.slug in data.authors %}checked{% endif %}> {{ a.name }}</label>
+          <label class="pick-pos">Sıra <input type="number" name="author_position_{{ a.slug }}" min="1" max="99" value="{{ data.author_position(a.slug) }}"></label>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="muted">Henüz yazar yok.</p>{% endif %}
+    </div>
+  </fieldset>
+
+  <fieldset class="form-section">
+    <legend>Arama motorları</legend>
+    <div class="form-group">
+      <label for="f-seo-title">SEO başlığı</label>
+      <input type="text" id="f-seo-title" name="seo_title" value="{{ data.seo_title }}" maxlength="70">
+    </div>
+    <div class="form-group">
+      <label for="f-seo-description">SEO açıklaması</label>
+      <textarea id="f-seo-description" name="seo_description" rows="2" maxlength="160">{{ data.seo_description }}</textarea>
+    </div>
+  </fieldset>
+
+  <fieldset class="form-section">
+    <legend>Kapak görseli</legend>
+    {% if article and article.cover %}
+    <div class="form-group">
+      <img src="{{ article.cover.url }}" alt="Mevcut kapak" class="media-preview">
+      <label class="checkbox-label"><input type="checkbox" name="remove_cover" value="1"> Kapağı kaldır</label>
+    </div>
+    {% endif %}
+    <div class="form-group">
+      <label for="f-cover">Yeni kapak (JPEG, PNG, WebP)</label>
+      <input type="file" id="f-cover" name="cover" accept="image/*">
+    </div>
+  </fieldset>
+
+  <fieldset class="form-section">
+    <legend>Ses kaydı</legend>
+    {% if article and article.audio %}
+    <div class="form-group">
+      <audio controls preload="none" src="{{ article.audio.url }}" class="audio-preview"></audio>
+      <label class="checkbox-label"><input type="checkbox" name="remove_audio" value="1"> Ses kaydını kaldır</label>
+    </div>
+    {% endif %}
+    <div class="form-group">
+      <label for="f-audio">Yeni ses kaydı (MP3, en çok {{ upload_max_mb }} MB)</label>
+      <input type="file" id="f-audio" name="audio" accept="audio/mpeg,.mp3">
+    </div>
+  </fieldset>
+
+  <fieldset class="form-section">
+    <legend>Belgeler</legend>
+    {% if article and article.documents %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Sıra</th><th>Başlık</th><th>Dosya</th><th>Kaldır</th></tr></thead>
+        <tbody>
+          {% for doc in article.documents %}
+          <tr>
+            <td><input type="number" name="doc_position" value="{{ doc.position }}" min="0" max="999" aria-label="Sıra"></td>
+            <td><input type="hidden" name="doc_file_id" value="{{ doc.file.id }}"><input type="text" name="doc_title" value="{{ doc.title }}" maxlength="150" aria-label="Başlık"></td>
+            <td><a href="{{ doc.file.url }}" rel="noopener">{{ doc.file.original_name }}</a></td>
+            <td><input type="checkbox" name="doc_remove" value="{{ doc.file.id }}" aria-label="Kaldır"></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+    <p class="hint">Yeni belgeler (sona eklenir):</p>
+    {% for _ in range(new_document_rows) %}
+    <div class="new-doc">
+      <div class="form-group">
+        <label for="f-new-doc-title-{{ loop.index }}">Başlık</label>
+        <input type="text" id="f-new-doc-title-{{ loop.index }}" name="new_doc_title" maxlength="150">
+      </div>
+      <div class="form-group">
+        <label for="f-new-doc-file-{{ loop.index }}">Dosya</label>
+        <input type="file" id="f-new-doc-file-{{ loop.index }}" name="new_doc_file">
+      </div>
+    </div>
+    {% endfor %}
+  </fieldset>
+
+  <div class="form-actions"><button type="submit" class="btn btn-primary">Kaydet</button></div>
+</form>
+
+{% if article %}
+<div>{{ ui.delete_form(url_for('articles.delete', slug=article.slug), "Bu yazı silinsin mi? (Yalnızca taslaklar silinebilir.)", label="Yazıyı sil", small=false) }}</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "layout.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Etiketler{% endblock %}
+{% block content %}
+{% call ui.header("Etiketler") %}{{ ui.new_button(url_for('tags.new'), "Yeni etiket") }}{% endcall %}
+{% if items %}
+<div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Ad</th><th>Kısa ad</th><th class="col-action"><span class="sr-only">İşlem</span></th></tr></thead>
+    <tbody>
+      {% for t in items %}
+      <tr>
+        <td><a class="row-link" href="{{ url_for('tags.edit', slug=t.slug) }}">{{ t.name }}</a></td>
+        <td class="cell-code">{{ t.slug }}</td>
+        <td class="col-action">{{ ui.delete_form(url_for('tags.delete', slug=t.slug), "Etiket silinsin mi?") }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}{{ ui.empty("Henüz etiket yok.") }}{% endif %}
+{% endblock %}

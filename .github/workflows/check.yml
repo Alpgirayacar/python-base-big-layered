@@ -1,0 +1,44 @@
+name: check
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv (Python comes from .python-version)
+        uses: astral-sh/setup-uv@v6
+      - name: Verification contract (Docker is preinstalled on ubuntu runners)
+        # `sh scripts/check`, not `./scripts/check`: a repository made on Windows may lose the
+        # executable bit, and then the runner fails with exit code 126 before any step runs.
+        run: sh scripts/check
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Known vulnerabilities in locked dependencies (docs/security.md, Dependencies)
+        run: |
+          for project in backend admin site; do
+            echo "== $project"
+            (cd "$project" && uv export --frozen --no-dev --no-emit-project --no-hashes -o "$RUNNER_TEMP/$project-requirements.txt")
+            uvx --python 3.14 pip-audit --strict -r "$RUNNER_TEMP/$project-requirements.txt"
+          done
+
+  docker:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        project: [backend, admin, site]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests in the image built from the same base as production
+        run: |
+          docker build --target test -t "${{ matrix.project }}-test" "${{ matrix.project }}"
+          docker run --rm "${{ matrix.project }}-test"
+      - name: Production image builds
+        run: docker build --target production -t "${{ matrix.project }}" "${{ matrix.project }}"

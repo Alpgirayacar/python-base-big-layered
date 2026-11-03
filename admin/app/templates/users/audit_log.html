@@ -1,0 +1,18 @@
+{% extends "layout.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}İşlem kaydı{% endblock %}
+{% block content %}
+{{ ui.header("İşlem kaydı", note="Panel kullanıcılarının yaptığı son değişiklikler.") }}
+{% if entries %}
+<div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Zaman</th><th>Kullanıcı</th><th>Rol</th><th>İşlem</th><th>Adres</th><th class="col-num">Sonuç</th></tr></thead>
+    <tbody>
+      {% for e in entries %}
+      <tr><td class="col-date">{{ e.at }}</td><td>{{ e.email }}</td><td>{{ e.role }}</td><td class="cell-code">{{ e.method }}</td><td class="cell-code">{{ e.path }}</td><td class="col-num">{{ e.status }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}{{ ui.empty("Kayıt yok.") }}{% endif %}
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}İstek işlenemedi{% endblock %}
+{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+{% block main %}
+<h1>İstek işlenemedi</h1>
+{% if status == 403 %}
+<p>Bu işlem için izin verilmedi. Sayfayı yenileyip tekrar deneyin.</p>
+{% elif status == 405 %}
+<p>Bu adres bu şekilde kullanılamaz.</p>
+{% else %}
+<p>Gönderilen istek geçersiz.</p>
+{% endif %}
+<p><a href="{{ paths.HOME }}">Ana sayfaya dön</a></p>
+{% endblock %}

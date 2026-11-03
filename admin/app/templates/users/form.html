@@ -1,0 +1,24 @@
+{% extends "layout.html" %}
+{% import "_ui.html" as ui %}
+{% set role_names = {"editor": "Editör", "admin": "Yönetici", "superadmin": "Süper yönetici"} %}
+{% block title %}Kullanıcıyı düzenle{% endblock %}
+{% block content %}
+{{ ui.header(user.email, url_for('users.index'), "Kullanıcılar") }}
+<form method="post" action="{{ url_for('users.update', user_id=user.id) }}" class="card form-card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="form-group">
+    <label for="f-name">Ad</label>
+    <input type="text" id="f-name" name="name" value="{{ user.name }}" maxlength="200">
+  </div>
+  <div class="form-group">
+    <label for="f-role">Rol</label>
+    <select id="f-role" name="role">
+      {% for r in roles %}<option value="{{ r }}" {% if r == user.role %}selected{% endif %}>{{ role_names[r] }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label class="checkbox-label"><input type="checkbox" name="is_active" value="1" {% if user.is_active %}checked{% endif %}> Etkin</label>
+  </div>
+  <div class="form-actions"><button type="submit" class="btn btn-primary">Kaydet</button></div>
+</form>
+{% endblock %}

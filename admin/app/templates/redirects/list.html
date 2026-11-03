@@ -1,0 +1,49 @@
+{% extends "layout.html" %}
+{% import "_ui.html" as ui %}
+{% from "_pager.html" import pager %}
+{% block title %}Yönlendirmeler{% endblock %}
+{% block content %}
+{{ ui.header("Yönlendirmeler") }}
+<section class="card inline-card">
+  <h2>Yeni yönlendirme</h2>
+  <form method="post" action="{{ url_for('redirects.create') }}" class="inline-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-group">
+      <label for="f-source">Eski adres</label>
+      <input type="text" id="f-source" name="source_path" required maxlength="500" placeholder="/eski-adres">
+    </div>
+    <div class="form-group">
+      <label for="f-target">Yeni adres</label>
+      <input type="text" id="f-target" name="target_path" required maxlength="500" placeholder="/yeni-adres">
+    </div>
+    <div class="form-group">
+      <label for="f-code">Tür</label>
+      <select id="f-code" name="status_code">
+        <option value="301">301 (kalıcı)</option>
+        <option value="302">302 (geçici)</option>
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Ekle</button>
+  </form>
+</section>
+{% if page.items %}
+<div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Eski adres</th><th>Yeni adres</th><th>Tür</th><th class="col-num">Kullanım</th><th>Son kullanım</th><th class="col-action"><span class="sr-only">İşlem</span></th></tr></thead>
+    <tbody>
+      {% for r in page.items %}
+      <tr>
+        <td class="cell-code">{{ r.source_path }}</td>
+        <td class="cell-code">{{ r.target_path }}</td>
+        <td><span class="badge">{{ r.status_code }}</span></td>
+        <td class="col-num">{{ r.hit_count }}</td>
+        <td class="col-date">{{ r.last_hit_at or "—" }}</td>
+        <td class="col-action">{{ ui.delete_form(url_for('redirects.delete', redirect_id=r.id), "Yönlendirme silinsin mi?") }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{{ pager(page, 'redirects.index', {}) }}
+{% else %}{{ ui.empty("Henüz yönlendirme yok.") }}{% endif %}
+{% endblock %}

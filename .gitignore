@@ -1,0 +1,31 @@
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Claude Code personal settings (a shared settings.json may be committed)
+.claude/settings.local.json
+
+# Python / uv (pyproject.toml and uv.lock ARE committed)
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.import_linter_cache/
+.coverage
+htmlcov/
+
+# Production file store data on the server (docs/deployment.md)
+/data/

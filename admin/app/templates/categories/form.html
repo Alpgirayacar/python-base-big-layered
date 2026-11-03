@@ -1,0 +1,40 @@
+{% extends "layout.html" %}
+{% import "_ui.html" as ui %}
+{% from "_messages.html" import error_box %}
+{% block title %}{{ "Kategoriyi düzenle" if item else "Yeni kategori" }}{% endblock %}
+{% block content %}
+{{ ui.header("Kategoriyi düzenle" if item else "Yeni kategori", url_for('categories.index'), "Kategoriler") }}
+{{ error_box(error) }}
+{% set parent = values.parent_slug if "parent_slug" in values else (by_id[values.parent_id].slug if values.parent_id in by_id else "") %}
+<form method="post" action="{{ url_for('categories.update', slug=item.slug) if item else url_for('categories.create') }}" class="card form-card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="form-group">
+    <label for="f-name">Ad</label>
+    <input type="text" id="f-name" name="name" value="{{ values.name or '' }}" required maxlength="200">
+  </div>
+  <div class="form-group">
+    <label for="f-slug">Kısa ad (slug)</label>
+    <input type="text" id="f-slug" name="slug" value="{{ values.slug or '' }}" maxlength="200">
+  </div>
+  <div class="form-group">
+    <label for="f-description">Açıklama</label>
+    <textarea id="f-description" name="description" rows="4" maxlength="2000">{{ values.description or '' }}</textarea>
+  </div>
+  <div class="form-row">
+    <div class="form-group">
+      <label for="f-parent">Üst kategori</label>
+      <select id="f-parent" name="parent_slug">
+        <option value="">— Yok —</option>
+        {% for c in categories if not item or c.slug != item.slug %}
+        <option value="{{ c.slug }}" {% if c.slug == parent %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="f-position">Sıra</label>
+      <input type="number" id="f-position" name="position" value="{{ values.position or 0 }}" min="0" max="10000">
+    </div>
+  </div>
+  <div class="form-actions"><button type="submit" class="btn btn-primary">Kaydet</button></div>
+</form>
+{% endblock %}

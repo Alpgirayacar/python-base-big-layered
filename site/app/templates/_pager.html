@@ -1,0 +1,7 @@
+{% if pager and pager.pages > 1 %}
+<nav aria-label="Sayfalar">
+  {% if pager.previous %}<a href="?page={{ pager.previous }}" rel="prev">Önceki</a>{% endif %}
+  <span>Sayfa {{ pager.page }} / {{ pager.pages }}</span>
+  {% if pager.next %}<a href="?page={{ pager.next }}" rel="next">Sonraki</a>{% endif %}
+</nav>
+{% endif %}

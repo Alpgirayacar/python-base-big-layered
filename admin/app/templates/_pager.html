@@ -1,0 +1,9 @@
+{% macro pager(page, endpoint, params) -%}
+  {% if page.has_previous or page.has_next %}
+  <nav class="pager" aria-label="Sayfalar">
+    {% if page.has_previous %}<a class="page-link" href="{{ url_for(endpoint, offset=[page.offset - page.limit, 0]|max, **params) }}">&larr; Önceki</a>{% endif %}
+    <span class="page-info">{{ page.offset + 1 }}–{{ [page.offset + page.limit, page.total]|min }} / {{ page.total }}</span>
+    {% if page.has_next %}<a class="page-link" href="{{ url_for(endpoint, offset=page.offset + page.limit, **params) }}">Sonraki &rarr;</a>{% endif %}
+  </nav>
+  {% endif %}
+{%- endmacro %}

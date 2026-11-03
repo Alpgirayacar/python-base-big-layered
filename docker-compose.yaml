@@ -1,0 +1,202 @@
+# Local development: database + migrations + backend API + public site + admin panel + file store.
+#   cp .env.example .env && python scripts/set_env.py --security      (once)
+#   docker compose up -d --build
+# Site: http://localhost:8080   Panel: http://localhost:9090   API docs: http://localhost:8000/api/docs
+# Every port listens on 127.0.0.1 only (docs/security.md). Each service receives ONLY the variables
+# it needs: the site and the panel never see database credentials or storage keys.
+name: ${COMPOSE_PROJECT_NAME:-pybase}
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set in .env}
+    volumes:
+      # PostgreSQL 18 images keep their data under /var/lib/postgresql (not .../data).
+      - pgdata:/var/lib/postgresql
+    ports:
+      # Host side is configurable: a PostgreSQL installed on Windows often already owns 5432.
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
+    healthcheck:
+      # -h 127.0.0.1: probe over TCP, so the image's socket-only init server never counts as ready.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  # Schema migrations run as their own one-off step, exactly as in deploy.
+  migrate:
+    build:
+      context: ./backend
+      target: production
+    environment:
+      DATABASE_URL: &database-url postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  backend:
+    build:
+      context: ./backend
+      target: production
+    command:
+      - uvicorn
+      - app.main:create_app
+      - --factory
+      - --host=0.0.0.0
+      - --port=8000
+      - --reload
+      - --reload-dir=/app/app
+    environment:
+      APP_NAME: ${APP_NAME:-pybase}
+      ENVIRONMENT: local
+      DATABASE_URL: *database-url
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      JWT_SECRET: ${JWT_SECRET:?run python scripts/set_env.py --security}
+      SITE_API_KEY: ${SITE_API_KEY:?run python scripts/set_env.py --security}
+      # The panel's Google client id (and later the mobile apps' ids), comma-separated.
+      GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-${ADMIN_GOOGLE_CLIENT_ID:-}}
+      AUTH_DEV_LOGIN: ${DEV_LOGIN:-false}
+      INITIAL_SUPERADMINS: ${INITIAL_SUPERADMINS:-}
+      API_DOCS_ENABLED: ${API_DOCS_ENABLED:-false}
+      STORAGE_BACKEND: s3
+      STORAGE_ENDPOINT_URL: http://storage:8333
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:-local-dev-access}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:-local-dev-secret}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-pybase}
+      STORAGE_PUBLIC_BASE_URL: http://127.0.0.1:${STORAGE_HOST_PORT:-8333}/${STORAGE_BUCKET:-pybase}
+      IMAGE_MAX_MB: ${IMAGE_MAX_MB:-5}
+      AUDIO_MAX_MB: ${AUDIO_MAX_MB:-100}
+      DOCUMENT_MAX_MB: ${DOCUMENT_MAX_MB:-20}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      # Docker Desktop on Windows does not forward file events from bind mounts; poll instead.
+      WATCHFILES_FORCE_POLLING: "true"
+    volumes:
+      - ./backend/app:/app/app
+    ports:
+      - "127.0.0.1:${BACKEND_HOST_PORT:-8000}:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      storage:
+        condition: service_started
+    restart: unless-stopped
+
+  site:
+    build:
+      context: ./site
+      target: production
+    command:
+      - uvicorn
+      - app:create_app
+      - --factory
+      - --host=0.0.0.0
+      - --port=8080
+      - --reload
+      - --reload-dir=/app/app
+    environment:
+      SITE_API_BASE_URL: http://backend:8000
+      SITE_API_KEY: ${SITE_API_KEY:?run python scripts/set_env.py --security}
+      SITE_PUBLIC_BASE_URL: ${SITE_PUBLIC_BASE_URL:-http://127.0.0.1:${SITE_HOST_PORT:-8080}}
+      SITE_VIEW_SALT: ${VIEW_SALT:?run python scripts/set_env.py --security}
+      SITE_MEDIA_ORIGIN: http://127.0.0.1:${STORAGE_HOST_PORT:-8333}
+      SITE_TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      WATCHFILES_FORCE_POLLING: "true"
+    volumes:
+      - ./site/app:/app/app
+    ports:
+      - "127.0.0.1:${SITE_HOST_PORT:-8080}:8080"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    # The site shows its own error page when the API is down: no health dependency.
+    depends_on: [backend]
+    restart: unless-stopped
+
+  admin:
+    build:
+      context: ./admin
+      target: production
+    command:
+      - gunicorn
+      - --bind=0.0.0.0:9090
+      - --workers=1
+      # Large uploads (MP3) are passed on to the backend; gunicorn's 30 s default is too short.
+      - --timeout=600
+      - --reload
+      - app:create_app()
+    environment:
+      ADMIN_APP_NAME: ${APP_NAME:-pybase}
+      ADMIN_SECRET_KEY: ${ADMIN_SECRET_KEY:?run python scripts/set_env.py --security}
+      ADMIN_BACKEND_API_URL: http://backend:8000
+      ADMIN_PUBLIC_URL: ${ADMIN_PUBLIC_URL:-http://localhost:${ADMIN_HOST_PORT:-9090}}
+      ADMIN_GOOGLE_CLIENT_ID: ${ADMIN_GOOGLE_CLIENT_ID:-}
+      ADMIN_GOOGLE_CLIENT_SECRET: ${ADMIN_GOOGLE_CLIENT_SECRET:-}
+      ADMIN_DEV_LOGIN: ${DEV_LOGIN:-false}
+      ADMIN_SECURE_COOKIES: "false"
+      ADMIN_MEDIA_ORIGIN: http://127.0.0.1:${STORAGE_HOST_PORT:-8333}
+      ADMIN_UPLOAD_MAX_MB: ${AUDIO_MAX_MB:-100}
+    volumes:
+      - ./admin/app:/app/app
+    ports:
+      - "127.0.0.1:${ADMIN_HOST_PORT:-9090}:9090"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9090/healthz', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    depends_on: [backend]
+    restart: unless-stopped
+
+  # File store: SeaweedFS with its S3 gateway (Cloudflare R2 or any S3 takes its place live).
+  # Only the backend writes (its keys); anonymous callers may only read single files.
+  storage:
+    image: chrislusf/seaweedfs:3.80
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        printf '{"identities":[{"name":"anonymous","actions":["Read"]},{"name":"backend",
+        "credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List"]}]}'
+        "$${STORAGE_ACCESS_KEY}" "$${STORAGE_SECRET_KEY}" > /tmp/s3.json &&
+        exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json -volume.max=0
+    environment:
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:-local-dev-access}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:-local-dev-secret}
+    volumes:
+      - storagedata:/data
+    ports:
+      - "127.0.0.1:${STORAGE_HOST_PORT:-8333}:8333"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9333/cluster/status"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  storagedata:

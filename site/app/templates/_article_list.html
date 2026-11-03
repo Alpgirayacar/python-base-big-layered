@@ -1,0 +1,17 @@
+{% if articles %}
+<ul>
+  {% for a in articles %}
+  <li>
+    <article>
+      <h2><a href="{{ paths.article(a.slug) }}">{{ a.title }}</a></h2>
+      {% if a.published_at %}<time datetime="{{ a.published_at.isoformat() }}">{{ a.published_at | local_date }}</time>{% endif %}
+      {% if a.cover %}<img src="{{ a.cover.url }}" alt="" loading="lazy"{% if a.cover.width %} width="{{ a.cover.width }}" height="{{ a.cover.height }}"{% endif %}>{% endif %}
+      {% if a.summary %}<p>{{ a.summary }}</p>{% endif %}
+      {% if a.category %}<p>Kategori: <a href="{{ paths.category(a.category.slug) }}">{{ a.category.name }}</a></p>{% endif %}
+    </article>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>Henüz yazı yok.</p>
+{% endif %}

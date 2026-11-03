@@ -1,0 +1,11 @@
+{#- Who is signed in, with the role, and the sign-out button (top bar; in the menu on phones). -#}
+{%- set role_names = {"editor": "Editör", "admin": "Yönetici", "superadmin": "Süper yönetici"} %}
+<span class="user" title="{{ current_user.email }}">
+  <span class="user-avatar" aria-hidden="true">{{ (current_user.email[:1] or "?")|upper }}</span>
+  <span class="user-name">{{ current_user.email }}</span>
+  <span class="user-role" data-role="{{ current_user.role }}">{{ role_names.get(current_user.role, current_user.role) }}</span>
+</span>
+<form method="post" action="{{ url_for('auth.logout') }}" class="logout">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button type="submit" class="btn btn-secondary btn-sm">Çıkış</button>
+</form>

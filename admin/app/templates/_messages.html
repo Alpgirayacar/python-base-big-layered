@@ -1,0 +1,82 @@
+{#- Every backend (and panel) error code mapped to its Turkish text: the one place to edit them. -#}
+{% set ERROR_TEXTS = {
+  "validation_error": "Gönderilen bilgiler geçersiz. Lütfen alanları kontrol edin.",
+  "slug_taken": "Bu kısa ad (slug) zaten kullanılıyor.",
+  "slug_invalid": "Kısa ad yalnızca küçük harf, rakam ve tire içerebilir.",
+  "title_required": "Başlık zorunludur.",
+  "file_type_not_allowed": "Bu dosya türü kabul edilmiyor.",
+  "file_kind_mismatch": "Dosya, seçilen türle uyuşmuyor.",
+  "file_kind_unknown": "Dosya türü tanınmadı.",
+  "file_too_large": "Dosya çok büyük.",
+  "too_large": "Gönderilen veri çok büyük.",
+  "file_empty": "Dosya boş ya da seçilmedi.",
+  "file_in_use": "Dosya kullanımda olduğu için silinemez.",
+  "image_too_large": "Görselin boyutları çok büyük.",
+  "image_too_small": "Görselin boyutları çok küçük.",
+  "article_published": "Yayındaki bir yazı silinemez. Önce taslağa alın.",
+  "article_not_found": "Yazı bulunamadı.",
+  "last_superadmin": "Son süper yönetici silinemez ya da yetkisi düşürülemez.",
+  "cannot_change_own_role": "Kendi rolünüzü değiştiremezsiniz.",
+  "category_in_use": "Bu kategoride yazılar var; önce onları taşıyın.",
+  "category_has_children": "Bu kategorinin alt kategorileri var.",
+  "category_loop": "Bir kategori kendi alt kategorisinin altına konamaz.",
+  "storage_unavailable": "Dosya deposuna şu anda ulaşılamıyor. Biraz sonra tekrar deneyin.",
+  "storage_not_configured": "Dosya deposu yapılandırılmamış.",
+  "user_not_allowed": "Bu e-posta adresinin panele giriş izni yok.",
+  "user_exists": "Bu e-posta adresiyle bir kullanıcı zaten var.",
+  "forbidden_role": "Bu işlem için yetkiniz yok.",
+  "role_invalid": "Geçersiz rol.",
+  "document_empty": "Belgede metin bulunamadı.",
+  "document_encrypted": "Şifreli belgeler içe aktarılamaz.",
+  "document_too_complex": "Belge içe aktarılamayacak kadar karmaşık.",
+  "document_too_long": "Belge çok uzun.",
+  "redirect_exists": "Bu adres için zaten bir yönlendirme var.",
+  "path_invalid": "Adres geçersiz; / ile başlamalı.",
+  "setting_key_invalid": "Ayar anahtarı geçersiz.",
+  "setting_too_large": "Ayar değeri çok büyük.",
+  "status_invalid": "Geçersiz durum.",
+  "json_invalid": "Değer geçerli bir JSON değil.",
+  "too_many_requests": "Çok fazla istek gönderildi. Biraz bekleyip tekrar deneyin.",
+  "backend_unreachable": "Sunucuya ulaşılamıyor. Biraz sonra tekrar deneyin.",
+  "bad_backend_answer": "Sunucudan beklenmeyen bir yanıt geldi.",
+  "csrf_failed": "Form süresi doldu ya da geçersiz. Sayfayı yenileyip tekrar deneyin.",
+  "session_ended": "Oturumunuz sona erdi. Lütfen tekrar giriş yapın.",
+  "dev_login_off": "Geliştirici girişi kapalı.",
+  "google_not_configured": "Google ile giriş yapılandırılmamış.",
+  "google_unreachable": "Google'a ulaşılamadı. Biraz sonra tekrar deneyin.",
+  "google_no_flow": "Giriş işlemi bulunamadı. Lütfen baştan başlayın.",
+  "google_state_mismatch": "Giriş isteği doğrulanamadı. Lütfen tekrar deneyin.",
+  "google_nonce_mismatch": "Giriş yanıtı doğrulanamadı. Lütfen tekrar deneyin.",
+  "google_flow_expired": "Giriş işleminin süresi doldu. Lütfen tekrar deneyin.",
+  "google_cancelled": "Google ile giriş iptal edildi.",
+  "google_token_failed": "Google girişi tamamlanamadı.",
+  "google_token_invalid": "Google'dan gelen kimlik bilgisi geçersiz.",
+  "id_token_invalid": "Google kimlik bilgisi doğrulanamadı.",
+  "id_token_expired": "Google kimlik bilgisinin süresi dolmuş. Tekrar deneyin.",
+  "email_not_verified": "Google hesabınızın e-posta adresi doğrulanmamış.",
+  "http_error": "İstek tamamlanamadı.",
+} %}
+{% set NOTICE_TEXTS = {
+  "saved": "Kaydedildi.",
+  "deleted": "Silindi.",
+} %}
+
+{% macro error_text(code) -%}
+  {{ ERROR_TEXTS.get(code, "Beklenmeyen bir hata oluştu.") }}{% if code not in ERROR_TEXTS %} (kod: {{ code }}){% endif %}
+{%- endmacro %}
+
+{% macro notice_text(code) -%}
+  {{ NOTICE_TEXTS.get(code, code) }}
+{%- endmacro %}
+
+{% macro error_box(code) -%}
+  {% if code %}<p class="flash flash-error" role="alert" data-code="{{ code }}">{{ error_text(code) }}</p>{% endif %}
+{%- endmacro %}
+
+{#- For static/editor.js: the same texts, read from the page (no Turkish in JavaScript). -#}
+{% macro error_catalog() -%}
+  <ul id="error-texts" hidden>
+    {% for code, text in ERROR_TEXTS.items() %}<li data-code="{{ code }}">{{ text }}</li>{% endfor %}
+    <li data-code="">Beklenmeyen bir hata oluştu.</li>
+  </ul>
+{%- endmacro %}

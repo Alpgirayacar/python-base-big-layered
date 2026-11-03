@@ -1,0 +1,20 @@
+{% extends "layout.html" %}
+{% import "_ui.html" as ui %}
+{% from "_messages.html" import error_box %}
+{% block title %}{{ "Etiketi düzenle" if item else "Yeni etiket" }}{% endblock %}
+{% block content %}
+{{ ui.header("Etiketi düzenle" if item else "Yeni etiket", url_for('tags.index'), "Etiketler") }}
+{{ error_box(error) }}
+<form method="post" action="{{ url_for('tags.update', slug=item.slug) if item else url_for('tags.create') }}" class="card form-card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="form-group">
+    <label for="f-name">Ad</label>
+    <input type="text" id="f-name" name="name" value="{{ values.name or '' }}" required maxlength="200">
+  </div>
+  <div class="form-group">
+    <label for="f-slug">Kısa ad (slug)</label>
+    <input type="text" id="f-slug" name="slug" value="{{ values.slug or '' }}" maxlength="200">
+  </div>
+  <div class="form-actions"><button type="submit" class="btn btn-primary">Kaydet</button></div>
+</form>
+{% endblock %}

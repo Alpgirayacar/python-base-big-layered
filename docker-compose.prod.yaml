@@ -1,0 +1,172 @@
+# Production on a shared server (docs/deployment.md). Run from the repository root:
+#   docker compose -f docker-compose.prod.yaml config --quiet
+#   docker compose -f docker-compose.prod.yaml up -d --build
+# Differences from docker-compose.yaml (local development):
+#   - no database container: the backend uses its own database and user on the server's shared
+#     PostgreSQL (DB_HOST, default main-db-postgres on the external postgres-network);
+#   - no reload, no source folders mounted: the code is baked into the images;
+#   - the backend publishes no port; the site, the panel and the file store listen on 127.0.0.1
+#     only, and Nginx (deploy/nginx/) is the only way in, with TLS;
+#   - uploaded files live in a host folder (STORAGE_DATA_DIR), outside git and the containers,
+#     and are read by browsers through https://<site>/media/.
+name: ${COMPOSE_PROJECT_NAME:-pybase}
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+x-database-url: &database-url postgresql+psycopg://${DB_USER:?set in .env}:${DB_PASSWORD:?set in .env}@${DB_HOST:-main-db-postgres}:5432/${DB_NAME:?set in .env}
+
+services:
+  migrate:
+    build:
+      context: ./backend
+      target: production
+    environment:
+      DATABASE_URL: *database-url
+    command: ["alembic", "upgrade", "head"]
+    networks: [default, postgres-network]
+    logging: *logging
+    restart: "no"
+
+  backend:
+    build:
+      context: ./backend
+      target: production
+    # Trust X-Forwarded-For from any peer: the backend publishes no port, so only containers on
+    # this network reach it. Without "*" uvicorn trusts 127.0.0.1 only and every client looks like
+    # the Docker gateway (one shared rate-limit bucket for everyone).
+    command: ["uvicorn", "app.main:create_app", "--factory", "--host=0.0.0.0", "--port=8000",
+              "--workers=2", "--proxy-headers", "--forwarded-allow-ips=*"]
+    environment:
+      APP_NAME: ${APP_NAME:-pybase}
+      ENVIRONMENT: production
+      DATABASE_URL: *database-url
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      JWT_SECRET: ${JWT_SECRET:?run python3 scripts/set_env.py --security}
+      SITE_API_KEY: ${SITE_API_KEY:?run python3 scripts/set_env.py --security}
+      GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-${ADMIN_GOOGLE_CLIENT_ID:?set in .env}}
+      INITIAL_SUPERADMINS: ${INITIAL_SUPERADMINS:-}
+      # Never on in production (the backend also refuses to start with them on).
+      AUTH_DEV_LOGIN: "false"
+      API_DOCS_ENABLED: "false"
+      STORAGE_BACKEND: s3
+      STORAGE_ENDPOINT_URL: http://storage:8333
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?set in .env}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:?set in .env}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-pybase}
+      STORAGE_PUBLIC_BASE_URL: ${SITE_PUBLIC_BASE_URL:?set in .env}/media
+      IMAGE_MAX_MB: ${IMAGE_MAX_MB:-5}
+      AUDIO_MAX_MB: ${AUDIO_MAX_MB:-100}
+      DOCUMENT_MAX_MB: ${DOCUMENT_MAX_MB:-20}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+    # No published port: only the site and the panel talk to it, inside the Docker network.
+    # (A mobile app reaches it through Nginx at https://api.<domain> when that day comes.)
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=2)"
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      storage:
+        condition: service_started
+    networks: [default, postgres-network]
+    logging: *logging
+    restart: unless-stopped
+
+  site:
+    build:
+      context: ./site
+      target: production
+    # Nginx on the same machine is the only client (the port is bound to 127.0.0.1): trust its
+    # X-Forwarded-* headers from any peer address. Without "*" uvicorn trusts 127.0.0.1 only, and
+    # behind Docker's port mapping every visitor would look like the Docker gateway.
+    command: ["uvicorn", "app:create_app", "--factory", "--host=0.0.0.0", "--port=8080",
+              "--workers=2", "--proxy-headers", "--forwarded-allow-ips=*"]
+    environment:
+      SITE_API_BASE_URL: http://backend:8000
+      SITE_API_KEY: ${SITE_API_KEY:?run python3 scripts/set_env.py --security}
+      SITE_PUBLIC_BASE_URL: ${SITE_PUBLIC_BASE_URL:?set in .env}
+      SITE_VIEW_SALT: ${VIEW_SALT:?run python3 scripts/set_env.py --security}
+      SITE_MEDIA_ORIGIN: ${SITE_PUBLIC_BASE_URL}
+      SITE_TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+    ports:
+      - "127.0.0.1:${SITE_HOST_PORT:-8091}:8080"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=2)"
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    depends_on: [backend]
+    logging: *logging
+    restart: unless-stopped
+
+  admin:
+    build:
+      context: ./admin
+      target: production
+    command: ["gunicorn", "--bind=0.0.0.0:9090", "--workers=2", "--timeout=600", "app:create_app()"]
+    environment:
+      ADMIN_APP_NAME: ${APP_NAME:-pybase}
+      ADMIN_SECRET_KEY: ${ADMIN_SECRET_KEY:?run python3 scripts/set_env.py --security}
+      ADMIN_BACKEND_API_URL: http://backend:8000
+      ADMIN_PUBLIC_URL: ${ADMIN_PUBLIC_URL:?set in .env}
+      ADMIN_GOOGLE_CLIENT_ID: ${ADMIN_GOOGLE_CLIENT_ID:?set in .env}
+      ADMIN_GOOGLE_CLIENT_SECRET: ${ADMIN_GOOGLE_CLIENT_SECRET:?set in .env}
+      ADMIN_DEV_LOGIN: "false"
+      ADMIN_SECURE_COOKIES: "true"
+      ADMIN_MEDIA_ORIGIN: ${SITE_PUBLIC_BASE_URL}
+      ADMIN_UPLOAD_MAX_MB: ${AUDIO_MAX_MB:-100}
+    ports:
+      - "127.0.0.1:${ADMIN_HOST_PORT:-8092}:9090"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9090/healthz', timeout=2)"
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    depends_on: [backend]
+    logging: *logging
+    restart: unless-stopped
+
+  storage:
+    image: chrislusf/seaweedfs:3.80
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        printf '{"identities":[{"name":"anonymous","actions":["Read"]},{"name":"backend",
+        "credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List"]}]}'
+        "$${STORAGE_ACCESS_KEY}" "$${STORAGE_SECRET_KEY}" > /tmp/s3.json &&
+        exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json -volume.max=0
+    environment:
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?set in .env}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:?set in .env}
+    volumes:
+      - ${STORAGE_DATA_DIR:-/opt/pybase/data/storage}:/data
+    ports:
+      - "127.0.0.1:${STORAGE_HOST_PORT:-8093}:8333"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9333/cluster/status"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    logging: *logging
+    restart: unless-stopped
+
+networks:
+  # Created once on the server (docker network create postgres-network); the shared DB is on it.
+  postgres-network:
+    external: true

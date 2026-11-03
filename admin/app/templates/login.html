@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_messages.html" import error_box %}
+{% block title %}Giriş{% endblock %}
+{% block body_class %}page-login{% endblock %}
+{% block body %}
+<main id="main" class="login" tabindex="-1">
+  <div class="card login-card">
+    <div class="login-brand brand">
+      <span class="brand-name">{{ app_name }}</span>
+      <span class="brand-sub">Yönetim Paneli</span>
+    </div>
+    <div class="login-body">
+      <div>
+        <h1>Panele giriş</h1>
+        <p class="muted">Bu panel yalnızca yetkili kullanıcılar içindir.</p>
+      </div>
+      {{ error_box(error) }}
+      {% if google_enabled %}
+      <form method="post" action="{{ url_for('auth.google_start') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ next_path }}">
+        <button type="submit" class="btn btn-primary btn-block">Google ile giriş yap</button>
+      </form>
+      {% else %}
+      <p class="flash flash-error" role="status">Google ile giriş yapılandırılmamış.</p>
+      {% endif %}
+      {% if dev_login %}
+      <form method="post" action="{{ url_for('auth.dev_login') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ next_path }}">
+        <button type="submit" class="btn btn-secondary btn-block">Geliştirici girişi</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  <p class="login-help muted">Giriş izni için panel yöneticisine başvurun.</p>
+</main>
+{% endblock %}

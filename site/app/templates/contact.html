@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}İletişim{% endblock %}
+{% block head %}
+{% if turnstile_site_key and state != "sent" %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}
+{% endblock %}
+{% block main %}
+<h1>İletişim</h1>
+
+{% if state == "sent" %}
+<p role="status" data-contact="sent">Mesajınız alındı. Teşekkür ederiz.</p>
+{% else %}
+  {% if state == "invalid" %}<p role="alert">Lütfen ad, e-posta ve mesaj alanlarını doğru doldurun.</p>{% endif %}
+  {% if state == "captcha" %}<p role="alert">Doğrulama başarısız oldu. Lütfen tekrar deneyin.</p>{% endif %}
+  {% if state == "too_many" %}<p role="alert">Çok fazla deneme yapıldı. Lütfen biraz sonra tekrar deneyin.</p>{% endif %}
+  {% if state == "unavailable" %}<p role="alert">Mesajınız şu anda gönderilemedi. Lütfen daha sonra tekrar deneyin.</p>{% endif %}
+
+<form method="post" action="{{ paths.CONTACT }}">
+  <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+  <p>
+    <label for="contact-name">Adınız</label>
+    <input id="contact-name" name="name" required maxlength="200" autocomplete="name" value="{{ form.name or '' }}">
+  </p>
+  <p>
+    <label for="contact-email">E-posta adresiniz</label>
+    <input id="contact-email" name="email" type="email" required maxlength="254" autocomplete="email" value="{{ form.email or '' }}">
+  </p>
+  <p>
+    <label for="contact-subject">Konu</label>
+    <input id="contact-subject" name="subject" maxlength="200" value="{{ form.subject or '' }}">
+  </p>
+  <p>
+    <label for="contact-body">Mesajınız</label>
+    <textarea id="contact-body" name="body" required maxlength="5000" rows="8">{{ form.body or '' }}</textarea>
+  </p>
+  {# Honeypot: hidden from people by the hidden attribute; bots that fill every field are dropped. #}
+  <p hidden>
+    <label for="contact-website">Web siteniz (boş bırakın)</label>
+    <input id="contact-website" name="website" tabindex="-1" autocomplete="off">
+  </p>
+  {% if turnstile_site_key %}<div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}"></div>{% endif %}
+  <p><button type="submit">Gönder</button></p>
+</form>
+{% endif %}
+{% endblock %}

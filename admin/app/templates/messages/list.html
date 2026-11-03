@@ -1,0 +1,36 @@
+{% extends "layout.html" %}
+{% import "_ui.html" as ui %}
+{% from "_pager.html" import pager %}
+{% set status_names = {"new": "Yeni", "read": "Okundu", "archived": "Arşivlendi"} %}
+{% block title %}Mesajlar{% endblock %}
+{% block content %}
+{{ ui.header("İletişim mesajları") }}
+<form method="get" action="{{ url_for('messages.index') }}" class="filter-bar">
+  <div class="filter-group">
+    <label for="filter-status">Durum</label>
+    <select id="filter-status" name="status">
+      <option value="">Tümü</option>
+      {% for s in statuses %}<option value="{{ s }}" {% if s == status %}selected{% endif %}>{{ status_names[s] }}</option>{% endfor %}
+    </select>
+  </div>
+  <button type="submit" class="btn btn-secondary">Süz</button>
+</form>
+{% if page.items %}
+<div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Tarih</th><th>Gönderen</th><th>Konu</th><th>Durum</th></tr></thead>
+    <tbody>
+      {% for m in page.items %}
+      <tr>
+        <td class="col-date">{{ m.created_at }}</td>
+        <td>{{ m.name }} &lt;{{ m.email }}&gt;</td>
+        <td><a class="row-link" href="{{ url_for('messages.detail', message_id=m.id) }}">{{ m.subject or "(konusuz)" }}</a></td>
+        <td>{{ ui.badge(m.status, status_names) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{{ pager(page, 'messages.index', {"status": status}) }}
+{% else %}{{ ui.empty("Mesaj yok.") }}{% endif %}
+{% endblock %}

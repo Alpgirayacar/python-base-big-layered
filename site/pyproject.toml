@@ -1,0 +1,88 @@
+[project]
+name = "pybase-site"
+version = "0.1.0"
+description = "Public website: server-rendered pages that read published content from the backend API"
+requires-python = ">=3.14"
+# The site never touches the database nor imports the backend: never add sqlalchemy, psycopg,
+# alembic or the backend package here (checked by the import-linter contract below).
+dependencies = [
+    "fastapi>=0.115",
+    "httpx>=0.27",
+    "jinja2>=3.1",
+    "pydantic-settings>=2.4",
+    # The contact form posts form fields.
+    "python-multipart>=0.0.20",
+    # Europe/Istanbul for the daily statistics; slim images may have no system time zone data.
+    "tzdata>=2024.1",
+    "uvicorn[standard]>=0.30",
+]
+
+[dependency-groups]
+dev = [
+    "import-linter>=2.0",
+    "mypy>=1.11",
+    "pytest>=8.0",
+    "respx>=0.21",
+    "ruff>=0.6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+# --- tooling --------------------------------------------------------------
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "N", "UP", "B", "S", "SIM", "DTZ", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+filterwarnings = [
+    "ignore:Using `httpx` with `starlette.testclient`",
+]
+
+# --- architecture contracts --------------------------------------------------
+
+[tool.importlinter]
+root_package = "app"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "The site never touches the database, only the HTTP API"
+type = "forbidden"
+source_modules = ["app"]
+forbidden_modules = ["sqlalchemy", "psycopg", "psycopg2", "alembic"]
+allow_indirect_imports = "True"
+
+[[tool.importlinter.contracts]]
+name = "Only app.api_client talks HTTP to the backend"
+type = "forbidden"
+source_modules = [
+    "app.routes",
+    "app.config",
+    "app.paths",
+    "app.views",
+    "app.csrf",
+    "app.visitors",
+    "app.security_headers",
+    "app.seo",
+    "app.insights",
+]
+forbidden_modules = ["httpx"]
+allow_indirect_imports = "True"

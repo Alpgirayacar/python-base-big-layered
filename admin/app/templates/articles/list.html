@@ -1,0 +1,43 @@
+{% extends "layout.html" %}
+{% import "_ui.html" as ui %}
+{% from "_pager.html" import pager %}
+{% set status_names = {"draft": "Taslak", "published": "Yayında"} %}
+{% block title %}Yazılar{% endblock %}
+{% block content %}
+{% call ui.header("Yazılar") %}{{ ui.new_button(url_for('articles.new'), "Yeni yazı") }}{% endcall %}
+<form method="get" action="{{ url_for('articles.index') }}" class="filter-bar">
+  <div class="filter-group filter-search">
+    <label for="filter-search">Ara</label>
+    <input type="search" id="filter-search" name="search" value="{{ search }}" maxlength="100">
+  </div>
+  <div class="filter-group">
+    <label for="filter-status">Durum</label>
+    <select id="filter-status" name="status">
+      <option value="">Tümü</option>
+      {% for s in statuses %}<option value="{{ s }}" {% if s == status %}selected{% endif %}>{{ status_names[s] }}</option>{% endfor %}
+    </select>
+  </div>
+  <button type="submit" class="btn btn-secondary">Süz</button>
+</form>
+{% if page.items %}
+<div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Başlık</th><th>Durum</th><th>Kategori</th><th>Yayın tarihi</th><th class="col-num">Görüntülenme</th></tr></thead>
+    <tbody>
+      {% for article in page.items %}
+      <tr>
+        <td><a class="row-link" href="{{ url_for('articles.edit', slug=article.slug) }}">{{ article.title }}</a></td>
+        <td>{{ ui.badge(article.status, status_names) }}</td>
+        <td>{{ article.category.name if article.category else "—" }}</td>
+        <td class="col-date">{{ article.published_at or "—" }}</td>
+        <td class="col-num">{{ article.view_count }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{{ pager(page, 'articles.index', {"search": search, "status": status}) }}
+{% else %}
+{{ ui.empty("Yazı bulunamadı.") }}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Ana sayfa{% endblock %}
+{% block main %}
+<h1>Son yazılar</h1>
+{% include "_article_list.html" %}
+<p><a href="{{ paths.ARTICLES }}">Tüm yazılar</a></p>
+{% endblock %}

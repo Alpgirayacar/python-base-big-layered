@@ -1,0 +1,43 @@
+{% extends "layout.html" %}
+{% import "_ui.html" as ui %}
+{% from "_messages.html" import error_box %}
+{% block title %}{{ "Yazarı düzenle" if item else "Yeni yazar" }}{% endblock %}
+{% block content %}
+{{ ui.header("Yazarı düzenle" if item else "Yeni yazar", url_for('authors.index'), "Yazarlar") }}
+{{ error_box(error) }}
+<form method="post" enctype="multipart/form-data" action="{{ url_for('authors.update', slug=item.slug) if item else url_for('authors.create') }}" class="card form-card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="form-row">
+    <div class="form-group">
+      <label for="f-name">Ad</label>
+      <input type="text" id="f-name" name="name" value="{{ values.name or '' }}" required maxlength="200">
+    </div>
+    <div class="form-group">
+      <label for="f-slug">Kısa ad (slug)</label>
+      <input type="text" id="f-slug" name="slug" value="{{ values.slug or '' }}" maxlength="200">
+    </div>
+  </div>
+  <div class="form-group">
+    <label for="f-title">Unvan</label>
+    <input type="text" id="f-title" name="title" value="{{ values.title or '' }}" maxlength="200">
+  </div>
+  <div class="form-group">
+    <label for="f-bio">Biyografi</label>
+    <textarea id="f-bio" name="bio" rows="6" maxlength="5000">{{ values.bio or '' }}</textarea>
+  </div>
+  <fieldset class="form-section">
+    <legend>Görsel</legend>
+    {% if item and item.avatar %}
+    <div class="form-group">
+      <img src="{{ item.avatar.url }}" alt="Mevcut görsel" class="avatar avatar-lg">
+      <label class="checkbox-label"><input type="checkbox" name="remove_avatar" value="1"> Görseli kaldır</label>
+    </div>
+    {% endif %}
+    <div class="form-group">
+      <label for="f-avatar">Yeni görsel</label>
+      <input type="file" id="f-avatar" name="avatar" accept="image/*">
+    </div>
+  </fieldset>
+  <div class="form-actions"><button type="submit" class="btn btn-primary">Kaydet</button></div>
+</form>
+{% endblock %}

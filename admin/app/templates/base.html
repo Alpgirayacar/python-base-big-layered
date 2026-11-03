@@ -1,0 +1,21 @@
+{#- The page skeleton every panel page shares (spec 0001 PB-3): layout.html builds the signed-in
+    shell on it, login.html the centred sign-in card. Scripts and styles are files only: the CSP
+    forbids anything inline. -#}
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}Panel{% endblock %} · {{ app_name }} Yönetim Paneli</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+  <script src="{{ url_for('static', filename='menu.js') }}"></script>
+  <script src="{{ url_for('static', filename='admin.js') }}" defer></script>
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}page-panel{% endblock %}">
+  <a class="skip-link" href="#main">İçeriğe geç</a>
+  {% block body %}{% endblock %}
+</body>
+</html>

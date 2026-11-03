@@ -1,0 +1,9 @@
+{% extends "layout.html" %}
+{% import "_ui.html" as ui %}
+{% from "_messages.html" import error_box %}
+{% block title %}Hata{% endblock %}
+{% block content %}
+{{ ui.header("Bir sorun oluştu (" ~ status ~ ")") }}
+{{ error_box(code) }}
+<p><a class="btn btn-secondary" href="{{ url_for('dashboard.index') }}">Özete dön</a></p>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}{{ article.seo_title or article.title }}{% endblock %}
+{% block description %}{{ article.seo_description or article.summary }}{% endblock %}
+{% block main %}
+<article>
+  <header>
+    <h1>{{ article.title }}</h1>
+    {% if article.published_at %}<p>Yayın tarihi: <time datetime="{{ article.published_at.isoformat() }}">{{ article.published_at | local_date }}</time></p>{% endif %}
+    {% if article.authors %}
+    <p>Yazar:
+      {% for author in article.authors %}<span>{{ author.name }}{% if author.title %} ({{ author.title }}){% endif %}</span>{% if not loop.last %}, {% endif %}{% endfor %}
+    </p>
+    {% endif %}
+    {% if article.category %}<p>Kategori: <a href="{{ paths.category(article.category.slug) }}">{{ article.category.name }}</a></p>{% endif %}
+  </header>
+
+  {% if article.cover %}
+  <figure>
+    <img src="{{ article.cover.url }}" alt=""{% if article.cover.width %} width="{{ article.cover.width }}" height="{{ article.cover.height }}"{% endif %}>
+  </figure>
+  {% endif %}
+
+  {% if article.audio %}
+  <section aria-label="Ses kaydı">
+    <h2>Dinle</h2>
+    <audio controls preload="none" src="{{ article.audio.url }}" data-click="audio_play">
+      Tarayıcınız ses oynatmayı desteklemiyor.
+    </audio>
+  </section>
+  {% endif %}
+
+  {# body_html is the ONLY |safe in the site: the backend sanitized it with an allow-list HTML
+     cleaner when it was saved, so it carries no script, style or event attribute. #}
+  <div>{{ article.body_html | safe }}</div>
+
+  {% if article.documents %}
+  <section aria-label="Belgeler">
+    <h2>Belgeler</h2>
+    <ul>
+      {% for doc in article.documents %}
+      <li><a href="{{ doc.file.url }}" download data-click="document_download">{{ doc.title or doc.file.original_name }}</a> ({{ doc.file.size_bytes | filesize }})</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if article.tags %}
+  <footer>
+    <p>Etiketler:
+      {% for tag in article.tags %}<a href="{{ paths.tag(tag.slug) }}" rel="tag">{{ tag.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+    </p>
+  </footer>
+  {% endif %}
+</article>
+{% endblock %}

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Ana sayfa{% endblock %}</title>
+  {% block meta %}<meta name="description" content="{% block description %}{% endblock %}">{% endblock %}
+  {% if canonical %}<link rel="canonical" href="{{ canonical }}">{% endif %}
+  <link rel="stylesheet" href="{{ paths.static('site.css') }}">
+  <script src="{{ paths.static('site.js') }}" defer></script>
+  {% block head %}{% endblock %}
+</head>
+<body data-beacon="{{ paths.BEACON }}">
+  <header>
+    {% block header %}
+    <a href="{{ paths.HOME }}" data-click="nav">Ana sayfa</a>
+    {% endblock %}
+    <nav aria-label="Ana menü">
+      {% block nav %}
+      <ul>
+        <li><a href="{{ paths.ARTICLES }}" data-click="nav">Yazılar</a></li>
+        <li><a href="{{ paths.SEARCH }}" data-click="nav">Ara</a></li>
+        <li><a href="{{ paths.CONTACT }}" data-click="nav">İletişim</a></li>
+      </ul>
+      {% endblock %}
+    </nav>
+  </header>
+  <main>
+    {% block main %}{% endblock %}
+  </main>
+  <footer>
+    {% block footer %}
+    <p><a href="{{ paths.CONTACT }}">İletişim</a></p>
+    {% endblock %}
+  </footer>
+</body>
+</html>

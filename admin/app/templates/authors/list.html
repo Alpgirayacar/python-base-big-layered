@@ -1,0 +1,24 @@
+{% extends "layout.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Yazarlar{% endblock %}
+{% block content %}
+{% call ui.header("Yazarlar") %}{{ ui.new_button(url_for('authors.new'), "Yeni yazar") }}{% endcall %}
+{% if items %}
+<div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Görsel</th><th>Ad</th><th>Unvan</th><th>Kısa ad</th><th class="col-action"><span class="sr-only">İşlem</span></th></tr></thead>
+    <tbody>
+      {% for a in items %}
+      <tr>
+        <td>{% if a.avatar %}<img src="{{ a.avatar.url }}" alt="" class="avatar" loading="lazy">{% endif %}</td>
+        <td><a class="row-link" href="{{ url_for('authors.edit', slug=a.slug) }}">{{ a.name }}</a></td>
+        <td>{{ a.title }}</td>
+        <td class="cell-code">{{ a.slug }}</td>
+        <td class="col-action">{{ ui.delete_form(url_for('authors.delete', slug=a.slug), "Yazar silinsin mi?") }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}{{ ui.empty("Henüz yazar yok.") }}{% endif %}
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "layout.html" %}
+{% import "_ui.html" as ui %}
+{% set status_names = {"new": "Yeni", "read": "Okundu", "archived": "Arşivlendi"} %}
+{% block title %}Mesaj{% endblock %}
+{% block content %}
+{{ ui.header(message.subject or "(konusuz)", url_for('messages.index'), "Mesajlar") }}
+<section class="card message-view">
+  <dl class="message-facts">
+    <dt>Gönderen</dt><dd>{{ message.name }} &lt;{{ message.email }}&gt;</dd>
+    <dt>Tarih</dt><dd>{{ message.created_at }}</dd>
+    <dt>Durum</dt><dd>{{ ui.badge(message.status, status_names) }}</dd>
+  </dl>
+  <pre class="message-body">{{ message.body }}</pre>
+  <div class="form-actions">
+    <form method="post" action="{{ url_for('messages.set_status', message_id=message.id) }}" class="inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <label for="f-status">Durumu değiştir</label>
+        <select id="f-status" name="status">
+          {% for s in statuses %}<option value="{{ s }}" {% if s == message.status %}selected{% endif %}>{{ status_names[s] }}</option>{% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary">Kaydet</button>
+    </form>
+    {{ ui.delete_form(url_for('messages.delete', message_id=message.id), "Mesaj silinsin mi?", small=false) }}
+  </div>
+</section>
+{% endblock %}

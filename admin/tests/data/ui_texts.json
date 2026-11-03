@@ -1,0 +1,8 @@
+{
+  "slug_taken": "Bu kısa ad (slug) zaten kullanılıyor.",
+  "user_not_allowed": "Bu e-posta adresinin panele giriş izni yok.",
+  "google_state_mismatch": "Giriş isteği doğrulanamadı. Lütfen tekrar deneyin.",
+  "forbidden": "Bu sayfayı görmek ya da bu işlemi yapmak için yetkiniz yok.",
+  "dev_login_button": "Geliştirici girişi",
+  "article_published": "Yayındaki bir yazı silinemez. Önce taslağa alın."
+}

@@ -1,0 +1,24 @@
+{% extends "layout.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Kategoriler{% endblock %}
+{% block content %}
+{% call ui.header("Kategoriler") %}{{ ui.new_button(url_for('categories.new'), "Yeni kategori") }}{% endcall %}
+{% if items %}
+<div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Ad</th><th>Kısa ad</th><th>Üst kategori</th><th class="col-num">Sıra</th><th class="col-action"><span class="sr-only">İşlem</span></th></tr></thead>
+    <tbody>
+      {% for c in items %}
+      <tr>
+        <td><a class="row-link" href="{{ url_for('categories.edit', slug=c.slug) }}">{{ c.name }}</a></td>
+        <td class="cell-code">{{ c.slug }}</td>
+        <td>{{ by_id[c.parent_id].name if c.parent_id in by_id else "—" }}</td>
+        <td class="col-num">{{ c.position }}</td>
+        <td class="col-action">{{ ui.delete_form(url_for('categories.delete', slug=c.slug), "Kategori silinsin mi?") }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}{{ ui.empty("Henüz kategori yok.") }}{% endif %}
+{% endblock %}

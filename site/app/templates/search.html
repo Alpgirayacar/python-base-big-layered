@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Ara{% endblock %}
+{% block main %}
+<h1>Ara</h1>
+<form method="get" action="{{ paths.SEARCH }}" role="search">
+  <label for="q">Aranacak kelime</label>
+  <input type="search" id="q" name="q" value="{{ query }}" maxlength="100">
+  <button type="submit">Ara</button>
+</form>
+{% if query %}
+<h2>“{{ query }}” için sonuçlar</h2>
+{% include "_article_list.html" %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "layout.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Bulunamadı{% endblock %}
+{% block content %}
+{{ ui.header("Sayfa bulunamadı") }}
+{% call ui.empty("Aradığınız kayıt ya da sayfa yok.") %}
+<a class="btn btn-secondary" href="{{ url_for('dashboard.index') }}">Özete dön</a>
+{% endcall %}
+{% endblock %}

@@ -1,0 +1,17 @@
+{
+  "article": {
+    "title": "Tanrı'nın Sevgisi",
+    "slug": "tanrinin-sevgisi",
+    "body_in": "<h1>Giriş</h1><p onclick='x'>Metin</p><script>x</script>",
+    "body_out": "<h2>Giriş</h2><p>Metin</p>",
+    "summary": "Giriş Metin",
+    "author": "Ayşe Yılmaz",
+    "author_slug": "ayse-yilmaz"
+  },
+  "import": {
+    "title": "Başlık",
+    "heading": "Bölüm",
+    "paragraph": "Paragraf",
+    "html": "<h2>Bölüm</h2><p>Paragraf</p>"
+  }
+}
