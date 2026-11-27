@@ -4,5 +4,9 @@
   "google_state_mismatch": "Giriş isteği doğrulanamadı. Lütfen tekrar deneyin.",
   "forbidden": "Bu sayfayı görmek ya da bu işlemi yapmak için yetkiniz yok.",
   "dev_login_button": "Geliştirici girişi",
-  "article_published": "Yayındaki bir yazı silinemez. Önce taslağa alın."
+  "article_published": "Yayındaki bir yazı silinemez. Önce taslağa alın.",
+  "cloudflare_source_note": "Kaynak: Cloudflare Web Analytics</strong> — bu sayılar sitenin kendi sayacından değil, Cloudflare'den alınmaktadır.",
+  "month_november": "Kasım",
+  "daily_table_limit": "Günlük tablo 93 güne kadar olan aralıklarda gösterilir.",
+  "cloudflare_error_auth": "anahtar ya da hesap kimliği kabul edilmedi"
 }

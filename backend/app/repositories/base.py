@@ -4,7 +4,9 @@ Repositories only read and write rows; they never decide business rules (that is
 never commit: the unit of work commits once, at the end of a use case.
 """
 
-from collections.abc import Sequence
+import contextlib
+import hashlib
+from collections.abc import Iterator, Sequence
 from typing import Any
 
 from sqlalchemy import Select, create_engine, func, literal, select
@@ -37,6 +39,22 @@ class Database:
         except SQLAlchemyError:
             return False
         return True
+
+    @contextlib.contextmanager
+    def exclusive(self, name: str) -> Iterator[bool]:
+        """A PostgreSQL advisory lock named `name`, held on its own connection for the block.
+
+        Yields True when this process got it, False when another process holds it. Production
+        runs several workers; this keeps a background job (the Cloudflare history) to one."""
+        digest = hashlib.sha256(name.encode()).digest()[:8]
+        key = int.from_bytes(digest, "big", signed=True)
+        with self._engine.connect() as connection:
+            got = bool(connection.execute(select(func.pg_try_advisory_lock(key))).scalar())
+            try:
+                yield got
+            finally:
+                if got:
+                    connection.execute(select(func.pg_advisory_unlock(key)))
 
     def dispose(self) -> None:
         self._engine.dispose()

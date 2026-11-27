@@ -16,9 +16,10 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api_client import ApiClient, ApiUnavailableError, NotFoundError
+from app.clicks import ClickFilter
 from app.config import Settings
 from app.csrf import CsrfTokens
-from app.insights import InsightsBuffer, InsightsFlusher, PageViewMiddleware
+from app.insights import InsightsBuffer, InsightsFlusher
 from app.paths import Paths
 from app.routes import SitePages
 from app.security_headers import SecurityHeaders, SecurityHeadersMiddleware
@@ -39,8 +40,11 @@ class SiteApplication:
         self.insights = InsightsBuffer(settings.public_host)
         self.flusher = InsightsFlusher(self.insights, self.client)
         self.security = SecurityHeaders(
-            settings.media_origin, turnstile=bool(settings.turnstile_site_key)
+            settings.media_origin,
+            turnstile=bool(settings.turnstile_site_key),
+            web_analytics=settings.cloudflare_web_analytics_beacon,
         )
+        self.clicks = ClickFilter()
         self.pages = SitePages(
             settings=settings,
             client=self.client,
@@ -48,6 +52,7 @@ class SiteApplication:
             insights=self.insights,
             hasher=VisitorHasher(salt),
             csrf=CsrfTokens(salt),
+            clicks=self.clicks,
         )
 
     def build(self) -> FastAPI:
@@ -59,7 +64,11 @@ class SiteApplication:
             lifespan=self._lifespan,
         )
         app.state.site = self
-        app.add_middleware(PageViewMiddleware, buffer=self.insights)
+        # Spec 0002 CB-1: the site no longer counts page views and visits itself; they come from
+        # Cloudflare Web Analytics (the backend keeps its daily numbers, the panel shows them).
+        # Server-side counting cannot tell a person from a bot that hides its name. The
+        # middleware and its tests stay in app.insights; to count again, add it back here:
+        #   app.add_middleware(PageViewMiddleware, buffer=self.insights)
         app.add_middleware(SecurityHeadersMiddleware, policy=self.security)
         app.add_exception_handler(StarletteHTTPException, self._http_error)
         app.add_exception_handler(RequestValidationError, self._validation_error)

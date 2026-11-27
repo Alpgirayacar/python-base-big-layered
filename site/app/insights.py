@@ -1,8 +1,14 @@
-"""The site's own anonymous page and click counts, sent to the backend every minute.
+"""The site's own anonymous click counts, sent to the backend every minute.
 
-Page views are counted by PageViewMiddleware for successful HTML GETs; clicks arrive from site.js
-through the beacon endpoint and must be in CLICK_NAMES. Nothing that identifies a visitor is kept:
-the IP is used only for a short in-memory rate limit and is never stored or sent.
+Clicks arrive from site.js through the beacon endpoint; app.clicks decides which ones count
+(allow-list, not a bot, from this site, not a private address, no repeat within 2 seconds).
+Nothing that identifies a visitor is kept: the IP is used only for a short in-memory rate limit
+and is never stored or sent.
+
+Page views (off, spec 0002 CB-1): visits and page views come from Cloudflare Web Analytics.
+PageViewMiddleware below is no longer added in app/__init__.py; it is kept, with its tests, to
+turn it back on if a project ever wants the site's own count again (it counts every successful
+HTML GET that does not call itself a bot, so hidden bots inflate it).
 """
 
 import asyncio

@@ -17,7 +17,8 @@ Hazır gelen modüller:
 - Kategoriler (ağaç yapısında), etiketler, yazarlar (sıralı).
 - Dosya deposu (S3/SeaweedFS ya da disk).
 - İletişim mesajları, site ayarları ve 301 yönlendirmeleri.
-- Sayfa görüntüleme ve tıklama istatistiği, makale okunma sayacı.
+- Ziyaret ve sayfa görüntüleme sayıları Cloudflare Web Analytics'ten gelir; günlük sayılar kalıcı
+  olarak saklanır (ADR 0002). Site yalnızca süzülmüş tıklamaları sayar. Makale okunma sayacı.
 - Panel kullanıcıları ve rolleri, denetim kaydı (audit log).
 
 Herkese açık sitenin tasarımı bilerek boş bırakıldı: her projenin tasarımı farklıdır ve projeyle

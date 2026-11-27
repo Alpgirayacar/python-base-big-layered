@@ -67,3 +67,66 @@ class EventsIn(InputModel):
 
 class EventsOut(OutputModel):
     rows: int
+
+
+# --- visitor numbers from Cloudflare Web Analytics (spec 0002) ---------------------------------
+
+
+class CountedNameOut(OutputModel):
+    name: str
+    count: int
+    visits: int = 0
+
+
+class CloudflareDayOut(OutputModel):
+    day: date
+    page_views: int
+    visits: int
+
+
+class CloudflareMonthOut(OutputModel):
+    month: date
+    page_views: int
+    visits: int
+
+
+class CloudflareRangeOut(OutputModel):
+    first: date
+    last: date
+    # "" when the asked range was used; "invalid" or "too_long" when it fell back to the default.
+    notice: str
+    days: int
+
+
+class CloudflareSummaryOut(OutputModel):
+    """The last `days` days asked live, plus the kept daily numbers of the same days.
+
+    `state` "off": the three settings are missing; "failed": Cloudflare did not answer (`error`
+    is "auth", "http" or "query"). In both cases the numbers are null and the lists empty: the
+    panel never shows made-up numbers."""
+
+    state: Literal["off", "ok", "failed"]
+    error: str
+    days: int
+    page_views: int | None
+    visits: int | None
+    fetched_at: datetime | None
+    lists: dict[str, list[CountedNameOut]]
+    kept: list[CloudflareDayOut]
+
+
+class CloudflareHistoryOut(OutputModel):
+    """The kept numbers of a date range (any range up to 10 years)."""
+
+    configured: bool
+    range: CloudflareRangeOut
+    page_views: int
+    visits: int
+    per_day: list[CloudflareDayOut]
+    per_month: list[CloudflareMonthOut]
+    lists: dict[str, list[CountedNameOut]]
+    first_kept: date | None
+    last_kept: date | None
+    fetched_at: datetime | None
+    missing_days: int
+    shows_days: bool

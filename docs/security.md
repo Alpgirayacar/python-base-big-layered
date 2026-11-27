@@ -10,10 +10,15 @@ gevşetmek gerekirse bunun gerekçesi bir ADR'ye (`docs/decisions/`) yazılır.
 - Sırları şu komutlar üretir:
   - `python scripts/set_env.py --security`: `JWT_SECRET`, `SITE_API_KEY`, `ADMIN_SECRET_KEY`, `VIEW_SALT`.
   - `--server`: veritabanı şifresi ve depo anahtarları.
+  - `--cloudflare`: Cloudflare Web Analytics token'ı (ekranda görünmez), hesap kimliği ve site
+    etiketi. Token'a yalnızca "Account > Account Analytics > Read" yetkisi verilir.
   - Sırlar ekrana basılmaz ve sunucuda yeniden üretilir; geliştirici makinesinden kopyalanmaz.
 - `Settings`, 32 karakterden kısa sırlarla başlamayı reddeder. Hata mesajı ayarın adını söyler,
   değerini söylemez.
 - Loglarda URL içindeki `key=`/`token=` değerleri maskelenir (`core/logging.py:scrub`).
+- Cloudflare token'ı yalnızca `Authorization` başlığında gider; hata ve loglarda yalnızca hata kodu
+  (`auth`, `http`, `query`) görünür. Hesap kimliği ve site etiketi 32 onaltılık karakter değilse sorguya
+  hiç girmez.
 
 ## Kimlik doğrulama (AuthN)
 
@@ -50,7 +55,7 @@ gevşetmek gerekirse bunun gerekçesi bir ADR'ye (`docs/decisions/`) yazılır.
   (`backend/app/api/permissions.py`). Tabloda olmayan uç yalnızca superadmin'e açıktır. Bir test,
   her ucun tabloda olduğunu ve tabloda olup da var olmayan uç kalmadığını denetler.
 - Roller: `superadmin` > `admin` > `editor`. Her rol, altındakilerin yapabildiği her şeyi yapabilir.
-  - **Editor:** içerik, dosyalar ve istatistik.
+  - **Editor:** içerik, dosyalar ve istatistik (Cloudflare ziyaret sayıları dahil; yalnızca okuma).
   - **Admin:** editörün yaptıkları ile mesajlar, ayarlar ve yönlendirmeler.
   - **Superadmin:** yukarıdakilerin hepsi ile kullanıcılar ve denetim kaydı.
 - Kurallar:
@@ -78,6 +83,10 @@ gevşetmek gerekirse bunun gerekçesi bir ADR'ye (`docs/decisions/`) yazılır.
   - API'de CSP `default-src 'none'`, ayrıca `nosniff`, `X-Frame-Options: DENY`,
     `Cache-Control: no-store`, `Referrer-Policy` ve `Permissions-Policy` gönderilir.
   - Site ve panelde sıkı bir CSP vardır: satır içi script, style ya da olay niteliği yoktur.
+  - Sitenin CSP'si Cloudflare Web Analytics betiğine yalnızca `CLOUDFLARE_WEB_ANALYTICS_BEACON=true`
+    iken izin verir: `script-src`'ye `https://static.cloudflareinsights.com`, `connect-src`'ye
+    `https://cloudflareinsights.com` eklenir. Kapalıyken CSP betiği engeller ve Cloudflare hiçbir şey
+    saymaz. Panelin CSP'si bu ayardan etkilenmez.
     Panelin görünümü tek bir CSS dosyası, menü düğmesi ve onay soruları JS dosyalarıdır
     (`admin/app/static/`); `admin/tests/test_layout.py` ve `test_config.py` bunu denetler.
   - HSTS uygulamada değil, Nginx'te ayarlanır.
@@ -111,6 +120,10 @@ gevşetmek gerekirse bunun gerekçesi bir ADR'ye (`docs/decisions/`) yazılır.
 ## Kişisel veri (KVKK)
 
 - Ziyaretçi istatistiği yalnızca günlük toplamlardan oluşur. IP, çerez ya da kimlik tutulmaz.
+  - Ziyaret ve sayfa görüntülemeyi Cloudflare Web Analytics sayar (çerezsiz). `cloudflare_daily_stats`
+    yalnızca Cloudflare'in günlük toplamlarını tutar; ziyaretçiyi tanıtan hiçbir şey yoktur.
+  - Tıklama süzgecinin 2 saniyelik tekrar denetimi yalnızca bellekte, adres grubu + tarayıcı + ad
+    özetini (sha256) en fazla 10 000 kayıt tutar; adres düz saklanmaz ve hiçbir yere gönderilmez.
 - Okunma sayacı için site `HMAC(VIEW_SALT, IP+UA)` değerini gönderir. Ham IP backend'e ulaşmaz;
   özetler 24 saat sonra silinir.
 - İletişim mesajları yalnızca admin ve üstü rollere açıktır.

@@ -5,6 +5,7 @@ import logging
 from app.core.clock import Clock
 from app.core.config import Settings
 from app.integrations.captcha import CaptchaVerifier, DisabledCaptcha, TurnstileVerifier
+from app.integrations.cloudflare import CachedCloudflare, CloudflareAnalyticsClient
 from app.integrations.identity import GoogleIdTokenVerifier
 from app.integrations.storage import FileStorage
 from app.integrations.storage.local import LocalFileStorage
@@ -51,6 +52,19 @@ def build_captcha(settings: Settings) -> CaptchaVerifier:
     return TurnstileVerifier(settings.turnstile_secret_key.get_secret_value())
 
 
+def build_cloudflare(settings: Settings) -> CachedCloudflare | None:
+    """Cloudflare Web Analytics, or None while any of its three settings is missing."""
+    token = settings.cloudflare_api_token
+    if token is None or not settings.cloudflare_configured:
+        return None
+    client = CloudflareAnalyticsClient(
+        token.get_secret_value().strip(),
+        settings.cloudflare_account_id,
+        settings.cloudflare_web_analytics_site_tag,
+    )
+    return CachedCloudflare(client)
+
+
 def build_container(settings: Settings, *, storage: FileStorage | None = None) -> ServiceContainer:
     clock = Clock()
     sanitizer = HtmlSanitizer(settings.storage_public_base_url)
@@ -72,5 +86,6 @@ def build_container(settings: Settings, *, storage: FileStorage | None = None) -
         slugs=SlugGenerator(),
         sanitizer=sanitizer,
         importer=DocumentImporter(sanitizer),
+        cloudflare=build_cloudflare(settings),
     )
     return ServiceContainer(deps)

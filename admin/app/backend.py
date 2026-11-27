@@ -383,5 +383,17 @@ class UsersApi(ResourceApi):
 
 class AnalyticsApi(ResourceApi):
     def summary(self, days: int = 30) -> Json:
+        """The site's own counts (clicks; page views are no longer reported, spec 0002)."""
         result: Json = self._client.json("GET", "/analytics/summary", params={"days": days})
+        return result
+
+    def cloudflare(self, days: int = 30) -> Json:
+        """Visits, page views and lists from Cloudflare Web Analytics (state off/ok/failed)."""
+        result: Json = self._client.json("GET", "/analytics/cloudflare", params={"days": days})
+        return result
+
+    def cloudflare_history(self, first: str = "", last: str = "") -> Json:
+        """Cloudflare's kept daily numbers of a date range (the backend checks the range)."""
+        params = {"first": first, "last": last}
+        result: Json = self._client.json("GET", "/analytics/cloudflare/history", params=params)
         return result

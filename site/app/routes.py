@@ -15,6 +15,7 @@ from app.api_client import (
     ContactRejectedError,
     NotFoundError,
 )
+from app.clicks import ClickFilter
 from app.config import Settings
 from app.csrf import CsrfTokens
 from app.insights import InsightsBuffer
@@ -85,6 +86,7 @@ class SitePages:
         insights: InsightsBuffer,
         hasher: VisitorHasher,
         csrf: CsrfTokens,
+        clicks: ClickFilter | None = None,
     ) -> None:
         self._settings = settings
         self._client = client
@@ -92,6 +94,7 @@ class SitePages:
         self._insights = insights
         self._hasher = hasher
         self._csrf = csrf
+        self._clicks = clicks or ClickFilter()
         self._robots = RobotsTxt(settings.public_base)
         self._sitemap = SitemapBuilder(client, settings.public_base)
 
@@ -203,9 +206,7 @@ class SitePages:
             return self._contact_page(request, state=state, form=form, status=exc.status)
         except ApiUnavailableError:
             return self._contact_page(request, state="unavailable", form=form, status=503)
-        self._insights.record_click(
-            "contact_sent", request.headers.get("user-agent", ""), self._ip(request)
-        )
+        self._record_click(request, "contact_sent")
         return self._contact_page(request, state="sent")
 
     def _contact_page(
@@ -241,7 +242,8 @@ class SitePages:
     # --- beacon, health, SEO -------------------------------------------------------------
 
     async def beacon(self, request: Request) -> Response:
-        """Clicks from site.js (navigator.sendBeacon). Always 204: nothing to tell the sender."""
+        """Clicks from site.js (navigator.sendBeacon), counted only when they pass the click
+        filter (spec 0002 CB-6). Always 204: nothing to tell the sender."""
         raw = bytearray()
         async for chunk in request.stream():
             raw.extend(chunk)
@@ -249,9 +251,7 @@ class SitePages:
                 return Response(status_code=204)
         name = self._click_name(bytes(raw))
         if name:
-            self._insights.record_click(
-                name, request.headers.get("user-agent", ""), self._ip(request)
-            )
+            self._record_click(request, name)
         return Response(status_code=204)
 
     def health(self) -> PlainTextResponse:
@@ -275,6 +275,13 @@ class SitePages:
         if page > 1 and not result.items:
             raise NotFoundError("page out of range")
         return result
+
+    def _record_click(self, request: Request, name: str) -> None:
+        """Only a click that passes every filter (app.clicks) reaches the counts."""
+        if self._clicks.counts(request, name):
+            self._insights.record_click(
+                name, request.headers.get("user-agent", ""), self._ip(request)
+            )
 
     def _count_view(self, slug: str, visitor_hash: str) -> None:
         try:

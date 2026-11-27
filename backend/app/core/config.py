@@ -61,6 +61,13 @@ class Settings(BaseSettings):
     # --- contact form captcha (Cloudflare Turnstile). Unset: not checked (a warning is logged).
     turnstile_secret_key: SecretStr | None = None
 
+    # --- visitor numbers (docs/decisions/0002): Cloudflare Web Analytics over its GraphQL API.
+    # The token needs "Account > Account Analytics > Read". Without all three the panel says how
+    # to turn it on and the daily history task does not start.
+    cloudflare_api_token: SecretStr | None = None
+    cloudflare_account_id: str = ""
+    cloudflare_web_analytics_site_tag: str = ""
+
     # --- API ---
     api_docs_enabled: bool = False
     # Requests per minute per client address on the sign-in endpoints.
@@ -79,6 +86,18 @@ class Settings(BaseSettings):
     @property
     def google_client_id_list(self) -> list[str]:
         return [part.strip() for part in self.google_client_ids.split(",") if part.strip()]
+
+    @property
+    def cloudflare_configured(self) -> bool:
+        """An empty CLOUDFLARE_API_TOKEN= line is no token: the panel then says how to turn it on
+        instead of showing Cloudflare refusing an empty key."""
+        token = self.cloudflare_api_token
+        return bool(
+            token is not None
+            and token.get_secret_value().strip()
+            and self.cloudflare_account_id.strip()
+            and self.cloudflare_web_analytics_site_tag.strip()
+        )
 
     @property
     def initial_superadmin_list(self) -> list[str]:

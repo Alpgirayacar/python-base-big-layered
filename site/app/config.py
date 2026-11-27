@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     media_origin: str = ""
     # Cloudflare Turnstile site key for the contact form; unset means no captcha widget.
     turnstile_site_key: str = ""
+    # Visits and page views are counted by Cloudflare Web Analytics (docs/decisions/0002). Its
+    # "automatic setup" puts Cloudflare's beacon script into every page; on: the CSP lets that
+    # script and its reports through. Off: the CSP blocks it and Cloudflare counts nothing.
+    cloudflare_web_analytics_beacon: bool = False
 
     @field_validator("media_origin")
     @classmethod

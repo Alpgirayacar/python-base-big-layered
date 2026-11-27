@@ -3,6 +3,7 @@
 import json
 
 import httpx
+import pytest
 import respx
 from flask.testing import FlaskClient
 
@@ -16,6 +17,24 @@ EMPTY_SUMMARY = {
     "devices": [],
     "sources": [],
 }
+# The start page also asks for the Cloudflare numbers (spec 0002); here Cloudflare is off.
+CLOUDFLARE_OFF = {
+    "state": "off",
+    "error": "",
+    "days": 30,
+    "page_views": None,
+    "visits": None,
+    "fetched_at": None,
+    "lists": {},
+    "kept": [],
+}
+
+
+@pytest.fixture(autouse=True)
+def cloudflare(api: respx.MockRouter) -> respx.Route:
+    return api.get(f"{API}/analytics/cloudflare").mock(
+        return_value=httpx.Response(200, json=CLOUDFLARE_OFF)
+    )
 
 
 def test_refresh_on_token_expired_then_retry(signed_in: FlaskClient, api: respx.MockRouter) -> None:
@@ -65,10 +84,16 @@ def test_other_401_signs_out_without_refresh(signed_in: FlaskClient, api: respx.
     assert not refresh.called
 
 
-def test_dashboard_shows_summary(signed_in: FlaskClient, api: respx.MockRouter) -> None:
-    data = EMPTY_SUMMARY | {"top_pages": [{"name": "/hakkinda-sayfasi", "count": 42}]}
+def test_dashboard_shows_the_sites_own_clicks_but_not_its_own_page_views(
+    signed_in: FlaskClient, api: respx.MockRouter
+) -> None:
+    """Spec 0002: page views come from Cloudflare only; clicks stay the site's own count."""
+    data = EMPTY_SUMMARY | {
+        "top_pages": [{"name": "/own-counted-page", "count": 42}],
+        "top_clicks": [{"name": "share", "count": 17}],
+    }
     route = api.get(f"{API}/analytics/summary").mock(return_value=httpx.Response(200, json=data))
     html = signed_in.get("/").get_data(as_text=True)
-    assert "/hakkinda-sayfasi" in html
-    assert "<td>42</td>" in html
+    assert "share" in html and "<td>17</td>" in html
+    assert "/own-counted-page" not in html and "<td>42</td>" not in html
     assert route.calls.last.request.url.params["days"] == "30"

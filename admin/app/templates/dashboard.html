@@ -1,40 +1,75 @@
 {% extends "layout.html" %}
 {% import "_ui.html" as ui %}
+{% from "_stats.html" import counts %}
 {% block title %}Özet{% endblock %}
-{% macro counts(title, rows) %}
-<section class="card panel-box">
-  <h2>{{ title }}</h2>
-  {% if rows %}
+{#- Spec 0002: visits and page views come from Cloudflare Web Analytics, never from the site's own
+    counter. Clicks stay the site's own (filtered) count. -#}
+{%- set device_labels = {"mobile": "Telefon", "tablet": "Tablet", "desktop": "Bilgisayar"} %}
+{%- set cf_errors = {
+  "auth": "anahtar ya da hesap kimliği kabul edilmedi",
+  "http": "Cloudflare'e ulaşılamadı",
+  "query": "Cloudflare soruyu anlamadı",
+} %}
+{% block content %}
+{{ ui.header("Son " ~ days ~ " gün", note="Sitenin ziyaretçi ve tıklama sayıları.") }}
+<nav class="period-links" aria-label="Dönem">
+  {%- for period in periods %}
+  <a class="btn btn-sm {{ 'btn-primary' if period == days else 'btn-secondary' }}" href="{{ url_for('dashboard.index', days=period) }}"{% if period == days %} aria-current="page"{% endif %}>{{ period }} gün</a>
+  {%- endfor %}
+</nav>
+
+<section class="card panel-box" aria-labelledby="visitors-title">
+  <h2 id="visitors-title">Ziyaretçiler</h2>
+  <p class="source-note"><strong>Kaynak: Cloudflare Web Analytics</strong> — bu sayılar sitenin kendi sayacından değil, Cloudflare'den alınmaktadır.
+    {%- if cloudflare.state == "ok" and cloudflare.fetched_at %} Alındığı an: {{ cloudflare.fetched_at | moment }}.{% endif %}</p>
+  {% if cloudflare.state == "ok" %}
+  <div class="stat-grid">
+    <div class="card stat"><span class="stat-label">Ziyaret</span><span class="stat-value">{{ cloudflare.visits }}</span><span class="stat-note">son {{ days }} gün</span></div>
+    <div class="card stat"><span class="stat-label">Sayfa görüntüleme</span><span class="stat-value">{{ cloudflare.page_views }}</span><span class="stat-note">son {{ days }} gün</span></div>
+  </div>
+  {% elif cloudflare.state == "failed" %}
+  <p class="flash flash-error" role="alert" data-code="cloudflare_failed">Cloudflare'den veri alınamadı ({{ cf_errors.get(cloudflare.error, cloudflare.error) }}). Bu yüzden ziyaret sayısı gösterilmiyor; birkaç dakika sonra sayfayı yenileyin.</p>
+  {% else %}
+  <p class="flash" role="status" data-code="cloudflare_off">Cloudflare anahtarı tanımlı değil; ziyaretçi sayıları gösterilemiyor. Sunucuda <code>python3 scripts/set_env.py --cloudflare</code> ile girilir (yetki: Account Analytics: Read).</p>
+  {% endif %}
+</section>
+
+<section class="card panel-box" aria-labelledby="per-day">
+  <h2 id="per-day">Günlük ziyaret</h2>
+  <p class="hint">Cloudflare'in her gün kaydedilen sayıları · <a href="{{ url_for('dashboard.visits') }}">Geçmişin tamamını gör</a></p>
+  {% if cloudflare.kept %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Gün</th><th class="col-num">Ziyaret</th><th class="col-num">Sayfa görüntüleme</th></tr></thead>
+      <tbody>
+        {% for row in cloudflare.kept | reverse %}<tr><td class="col-date">{{ row.day | day }}</td><td class="col-num">{{ row.visits }}</td><td class="col-num">{{ row.page_views }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="muted">Henüz kayıtlı gün yok. Cloudflare anahtarı tanımlıysa ilk kayıt backend açıldıktan birkaç dakika sonra yapılır.</p>{% endif %}
+</section>
+
+{% if cloudflare.state == "ok" %}
+<div class="box-grid">
+  {{ counts("En çok okunan sayfalar", cloudflare.lists.pages) }}
+  {{ counts("Ülkeler", cloudflare.lists.countries) }}
+  {{ counts("Nereden geldiler?", cloudflare.lists.sources, empty_name="Doğrudan") }}
+  {{ counts("Cihazlar", cloudflare.lists.devices, device_labels) }}
+</div>
+{% endif %}
+
+<section class="card panel-box" aria-labelledby="clicks-title">
+  <h2 id="clicks-title">En çok tıklananlar</h2>
+  <p class="hint">Kaynak: sitenin kendi tıklama sayacı. Yalnızca sitenin kendi sayfalarından gelen, bot olmayan, iç ağdan gelmeyen ve 2 saniye içinde tekrarlanmayan tıklamalar sayılır.</p>
+  {% if summary.top_clicks %}
   <div class="table-wrap">
     <table class="data-table count-table">
       <thead><tr><th>Ad</th><th>Sayı</th></tr></thead>
       <tbody>
-        {% for row in rows %}<tr><td>{{ row.name or "—" }}</td><td>{{ row.count }}</td></tr>{% endfor %}
+        {% for row in summary.top_clicks %}<tr><td>{{ row.name }}</td><td>{{ row.count }}</td></tr>{% endfor %}
       </tbody>
     </table>
   </div>
   {% else %}<p class="muted">Kayıt yok.</p>{% endif %}
 </section>
-{% endmacro %}
-{% block content %}
-{{ ui.header("Son " ~ summary.days ~ " gün", note="Sitenin ziyaretçi sayıları.") }}
-<section class="card panel-box">
-  <h2>Günlük sayfa görüntüleme</h2>
-  {% if summary.pages_per_day %}
-  <div class="table-wrap">
-    <table class="data-table">
-      <thead><tr><th>Gün</th><th class="col-num">Görüntüleme</th><th class="col-num">Ziyaret</th></tr></thead>
-      <tbody>
-        {% for row in summary.pages_per_day %}<tr><td class="col-date">{{ row.day }}</td><td class="col-num">{{ row.views }}</td><td class="col-num">{{ row.visits }}</td></tr>{% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% else %}<p class="muted">Kayıt yok.</p>{% endif %}
-</section>
-<div class="box-grid">
-  {{ counts("En çok görüntülenen sayfalar", summary.top_pages) }}
-  {{ counts("En çok tıklananlar", summary.top_clicks) }}
-  {{ counts("Cihazlar", summary.devices) }}
-  {{ counts("Kaynaklar", summary.sources) }}
-</div>
 {% endblock %}

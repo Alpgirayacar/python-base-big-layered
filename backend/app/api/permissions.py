@@ -51,6 +51,9 @@ RULES: dict[tuple[str, str], str] = {
     ("GET", "/files/{file_id}"): EDITOR,
     ("DELETE", "/files/{file_id}"): EDITOR,
     ("GET", "/analytics/summary"): EDITOR,
+    # Visitor numbers from Cloudflare Web Analytics, read only (spec 0002).
+    ("GET", "/analytics/cloudflare"): EDITOR,
+    ("GET", "/analytics/cloudflare/history"): EDITOR,
     # Messages, settings, redirects (admins and up).
     ("GET", "/contact-messages"): ADMIN,
     ("GET", "/contact-messages/{message_id}"): ADMIN,

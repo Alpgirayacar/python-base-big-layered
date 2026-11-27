@@ -1,0 +1,84 @@
+{% extends "layout.html" %}
+{% import "_ui.html" as ui %}
+{% from "_stats.html" import counts %}
+{% block title %}Ziyaret geçmişi{% endblock %}
+{#- Spec 0002 CB-5: Cloudflare's daily numbers kept in the backend's database, any date range. -#}
+{%- set h = history %}
+{%- set months = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"] %}
+{%- set device_labels = {"mobile": "Telefon", "tablet": "Tablet", "desktop": "Bilgisayar"} %}
+{% block content %}
+{{ ui.header("Ziyaret geçmişi", back_url=url_for('dashboard.index'), back_label="Özete dön") }}
+<p class="source-note"><strong>Kaynak: Cloudflare Web Analytics</strong> — bu sayılar sitenin kendi sayacından değil, Cloudflare'den alınmaktadır. Günlük sayılar her 6 saatte bir kendi veritabanımıza kaydedilir ve kalıcıdır (Cloudflare kendisi yaklaşık 6 ay saklar).</p>
+
+{% if not h.configured %}
+<p class="flash" role="status" data-code="cloudflare_off">Cloudflare anahtarı tanımlı değil; yeni günler kaydedilmiyor. Sunucuda <code>python3 scripts/set_env.py --cloudflare</code> ile girilir (yetki: Account Analytics: Read).</p>
+{% endif %}
+{% if h.range.notice == "invalid" %}
+<p class="flash flash-error" role="alert" data-code="range_invalid">Tarih aralığı geçersizdi; son 12 ay gösteriliyor.</p>
+{% elif h.range.notice == "too_long" %}
+<p class="flash flash-error" role="alert" data-code="range_too_long">Tarih aralığı en fazla 10 yıl olabilir; son 12 ay gösteriliyor.</p>
+{% endif %}
+
+<form method="get" action="{{ url_for('dashboard.visits') }}" class="filter-bar">
+  <div class="filter-group">
+    <label for="range-first">Başlangıç</label>
+    <input type="date" id="range-first" name="first" value="{{ h.range.first }}">
+  </div>
+  <div class="filter-group">
+    <label for="range-last">Bitiş</label>
+    <input type="date" id="range-last" name="last" value="{{ h.range.last }}">
+  </div>
+  <button type="submit" class="btn btn-secondary">Göster</button>
+</form>
+
+<div class="stat-grid">
+  <div class="card stat"><span class="stat-label">Ziyaret</span><span class="stat-value">{{ h.visits }}</span><span class="stat-note">{{ h.range.first | day }} – {{ h.range.last | day }}</span></div>
+  <div class="card stat"><span class="stat-label">Sayfa görüntüleme</span><span class="stat-value">{{ h.page_views }}</span><span class="stat-note">aynı aralık</span></div>
+  <div class="card stat"><span class="stat-label">Kayıtlı gün</span><span class="stat-value">{{ h.per_day | length }}</span><span class="stat-note">{{ h.missing_days }} gün kayıtlı değil</span></div>
+</div>
+
+<p class="hint">
+  {%- if h.first_kept %}Kayıtlı ilk gün {{ h.first_kept | day }}, son gün {{ h.last_kept | day }}.{% if h.fetched_at %} Son kayıt: {{ h.fetched_at | moment }}.{% endif %}
+  {%- else %}Henüz kayıtlı gün yok.{% endif %}
+</p>
+
+<section class="card panel-box" aria-labelledby="months-title">
+  <h2 id="months-title">Aylık</h2>
+  {% if h.per_month %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Ay</th><th class="col-num">Ziyaret</th><th class="col-num">Sayfa görüntüleme</th></tr></thead>
+      <tbody>
+        {% for row in h.per_month | reverse %}<tr><td>{{ months[(row.month[5:7] | int) - 1] }} {{ row.month[:4] }}</td><td class="col-num">{{ row.visits }}</td><td class="col-num">{{ row.page_views }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="muted">Bu aralıkta kayıtlı gün yok.</p>{% endif %}
+</section>
+
+{% if h.shows_days %}
+<section class="card panel-box" aria-labelledby="days-title">
+  <h2 id="days-title">Günlük</h2>
+  {% if h.per_day %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Gün</th><th class="col-num">Ziyaret</th><th class="col-num">Sayfa görüntüleme</th></tr></thead>
+      <tbody>
+        {% for row in h.per_day | reverse %}<tr><td class="col-date">{{ row.day | day }}</td><td class="col-num">{{ row.visits }}</td><td class="col-num">{{ row.page_views }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="muted">Bu aralıkta kayıtlı gün yok.</p>{% endif %}
+</section>
+{% else %}
+<p class="hint">Günlük tablo 93 güne kadar olan aralıklarda gösterilir.</p>
+{% endif %}
+
+<div class="box-grid">
+  {{ counts("En çok okunan sayfalar", h.lists.pages) }}
+  {{ counts("Ülkeler", h.lists.countries) }}
+  {{ counts("Nereden geldiler?", h.lists.sources, empty_name="Doğrudan") }}
+  {{ counts("Cihazlar", h.lists.devices, device_labels) }}
+</div>
+<p class="hint">Listeler her günün ilk 100 satırının toplamıdır; sayfa görüntülemeye göre sıralıdır.</p>
+{% endblock %}

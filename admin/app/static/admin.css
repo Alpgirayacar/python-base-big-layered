@@ -526,6 +526,15 @@ details > summary { cursor: pointer; font-weight: 600; font-size: 14px; color: v
 .panel-box h2 { font-size: 16px; }
 .panel-box .table-wrap { border-radius: 10px; }
 
+/* Visitor numbers (spec 0002): a row of number boxes and the period links. */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+.stat { display: grid; gap: 4px; padding: 16px 18px; }
+.stat-label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.stat-value { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat-note { font-size: 13px; color: var(--muted); }
+.period-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.source-note { margin: 0; font-size: 14px; color: var(--muted); }
+
 .empty-state {
   display: flex;
   flex-direction: column;

@@ -74,6 +74,10 @@ services:
       AUDIO_MAX_MB: ${AUDIO_MAX_MB:-100}
       DOCUMENT_MAX_MB: ${DOCUMENT_MAX_MB:-20}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      # Visits from Cloudflare Web Analytics, kept daily (spec 0002); set_env.py --cloudflare.
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+      CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
+      CLOUDFLARE_WEB_ANALYTICS_SITE_TAG: ${CLOUDFLARE_WEB_ANALYTICS_SITE_TAG:-}
       # Docker Desktop on Windows does not forward file events from bind mounts; poll instead.
       WATCHFILES_FORCE_POLLING: "true"
     volumes:
@@ -115,6 +119,8 @@ services:
       SITE_VIEW_SALT: ${VIEW_SALT:?run python scripts/set_env.py --security}
       SITE_MEDIA_ORIGIN: http://127.0.0.1:${STORAGE_HOST_PORT:-8333}
       SITE_TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      # Let Cloudflare's own Web Analytics beacon through the CSP (spec 0002).
+      SITE_CLOUDFLARE_WEB_ANALYTICS_BEACON: ${CLOUDFLARE_WEB_ANALYTICS_BEACON:-false}
       WATCHFILES_FORCE_POLLING: "true"
     volumes:
       - ./site/app:/app/app

@@ -83,6 +83,7 @@ source_modules = [
     "app.security_headers",
     "app.seo",
     "app.insights",
+    "app.clicks",
 ]
 forbidden_modules = ["httpx"]
 allow_indirect_imports = "True"

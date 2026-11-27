@@ -6,6 +6,7 @@ Run from the repository root (any Python 3.9+):
     python3 scripts/set_env.py --server      # DB_PASSWORD, STORAGE_ACCESS_KEY, STORAGE_SECRET_KEY
     python scripts/set_env.py --google       # ADMIN_GOOGLE_CLIENT_ID/SECRET, ADMIN_PUBLIC_URL (asked)
     python scripts/set_env.py --turnstile    # TURNSTILE_SITE_KEY + TURNSTILE_SECRET_KEY (asked)
+    python scripts/set_env.py --cloudflare   # Cloudflare Web Analytics token, account id, site tag
     python scripts/set_env.py KEY=value KEY2 # any key; a key without a value is asked
 
 A line for the key is replaced, or added at the end; every other line stays as it was. Generated
@@ -32,6 +33,12 @@ GENERATED = {
 ASKED = {
     "google": ["ADMIN_GOOGLE_CLIENT_ID", "ADMIN_GOOGLE_CLIENT_SECRET", "ADMIN_PUBLIC_URL"],
     "turnstile": ["TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY"],
+    # Token: "Account > Account Analytics > Read" (never shown); the ids are 32 hex characters.
+    "cloudflare": [
+        "CLOUDFLARE_API_TOKEN",
+        "CLOUDFLARE_ACCOUNT_ID",
+        "CLOUDFLARE_WEB_ANALYTICS_SITE_TAG",
+    ],
 }
 
 

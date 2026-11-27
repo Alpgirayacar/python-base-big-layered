@@ -11,6 +11,15 @@ from app.api.schemas.content import (
     FileOut,
     TagOut,
 )
+from app.api.schemas.site import (
+    CloudflareDayOut,
+    CloudflareHistoryOut,
+    CloudflareMonthOut,
+    CloudflareRangeOut,
+    CloudflareSummaryOut,
+    CountedNameOut,
+)
+from app.service.cloudflare import OK, CloudflareHistory, CloudflareReport
 from app.service.registry import ServiceRegistry
 
 
@@ -82,4 +91,48 @@ class Presenter:
             seo_description=article.seo_description,
             audio=self.file(article.audio),
             documents=documents,
+        )
+
+    # --- visitor numbers (spec 0002) ---------------------------------------------------------
+
+    @staticmethod
+    def cloudflare_summary(
+        report: CloudflareReport, kept: CloudflareHistory, days: int
+    ) -> CloudflareSummaryOut:
+        found = report.summary if report.state == OK else None
+        return CloudflareSummaryOut(
+            state=report.state,
+            error=report.error,
+            days=days,
+            page_views=found.page_views if found else None,
+            visits=found.visits if found else None,
+            fetched_at=found.fetched_at if found else None,
+            lists={
+                kind: [CountedNameOut.model_validate(item) for item in items]
+                for kind, items in (found.lists.items() if found else [])
+            },
+            kept=[CloudflareDayOut.model_validate(row) for row in kept.per_day],
+        )
+
+    @staticmethod
+    def cloudflare_history(history: CloudflareHistory, configured: bool) -> CloudflareHistoryOut:
+        wanted = history.range
+        return CloudflareHistoryOut(
+            configured=configured,
+            range=CloudflareRangeOut(
+                first=wanted.first, last=wanted.last, notice=wanted.notice, days=wanted.days
+            ),
+            page_views=history.page_views,
+            visits=history.visits,
+            per_day=[CloudflareDayOut.model_validate(row) for row in history.per_day],
+            per_month=[CloudflareMonthOut.model_validate(row) for row in history.per_month],
+            lists={
+                kind: [CountedNameOut.model_validate(item) for item in items]
+                for kind, items in history.lists.items()
+            },
+            first_kept=history.first_kept,
+            last_kept=history.last_kept,
+            fetched_at=history.fetched_at,
+            missing_days=history.missing_days,
+            shows_days=history.shows_days,
         )

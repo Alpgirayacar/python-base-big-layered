@@ -1,4 +1,4 @@
-"""/api/v1: health, contact messages, site settings, redirects, analytics."""
+"""/api/v1: health, contact messages, site settings, redirects, analytics, Cloudflare numbers."""
 
 from typing import Annotated, Any
 
@@ -6,8 +6,11 @@ from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 
 from app.api.deps import CurrentCaller, Services
+from app.api.presenters import Presenter
 from app.api.schemas.common import PageOut
 from app.api.schemas.site import (
+    CloudflareHistoryOut,
+    CloudflareSummaryOut,
     ContactIn,
     ContactOut,
     ContactUpdate,
@@ -18,6 +21,7 @@ from app.api.schemas.site import (
     SettingValueIn,
 )
 from app.core.pagination import MAX_LIMIT, PageRequest
+from app.service.cloudflare import HistoryRange
 from app.service.site import ContactInput, EventReport
 
 router = APIRouter()
@@ -152,3 +156,31 @@ def analytics_summary(
     services: Services, _: CurrentCaller, days: Annotated[int, Query(ge=1, le=365)] = 30
 ) -> dict[str, Any]:
     return services.analytics.summary(days)
+
+
+# --- visitor numbers from Cloudflare Web Analytics (spec 0002) ---------------------------------
+
+
+@router.get("/analytics/cloudflare", response_model=CloudflareSummaryOut, tags=["analytics"])
+def cloudflare_summary(
+    services: Services, _: CurrentCaller, days: Annotated[int, Query(ge=1, le=90)] = 30
+) -> CloudflareSummaryOut:
+    """Visits, page views and top lists of the last `days` days (asked live, 10-minute cache),
+    with the kept daily numbers of the same days."""
+    cloudflare = services.cloudflare
+    return Presenter.cloudflare_summary(cloudflare.report(days), cloudflare.recent(days), days)
+
+
+@router.get(
+    "/analytics/cloudflare/history", response_model=CloudflareHistoryOut, tags=["analytics"]
+)
+def cloudflare_history(
+    services: Services,
+    _: CurrentCaller,
+    first: Annotated[str, Query(max_length=20)] = "",
+    last: Annotated[str, Query(max_length=20)] = "",
+) -> CloudflareHistoryOut:
+    """The kept numbers of a date range; a bad range falls back to the last 12 months."""
+    cloudflare = services.cloudflare
+    wanted = HistoryRange.resolve(first, last, cloudflare.today())
+    return Presenter.cloudflare_history(cloudflare.history(wanted), cloudflare.configured)

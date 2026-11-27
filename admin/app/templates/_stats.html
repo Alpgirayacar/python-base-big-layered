@@ -1,0 +1,17 @@
+{#- Lists of named counts on the start page and the visit history (spec 0002). `labels` turns a
+    machine name into its Turkish label; an empty name shows `empty_name`. -#}
+{% macro counts(title, rows, labels={}, empty_name="—") %}
+<section class="card panel-box">
+  <h2>{{ title }}</h2>
+  {% if rows %}
+  <div class="table-wrap">
+    <table class="data-table count-table">
+      <thead><tr><th>Ad</th><th>Sayı</th></tr></thead>
+      <tbody>
+        {% for row in rows %}<tr><td>{{ labels.get(row.name, row.name) or empty_name }}</td><td>{{ row.count }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="muted">Kayıt yok.</p>{% endif %}
+</section>
+{% endmacro %}

@@ -8,7 +8,7 @@ backend'e HTTP ile bağlanır. İleride gelecek mobil uygulama da aynı API'yi k
 ```
 Tarayıcı ──HTML──► site/ (FastAPI+Jinja2) ──X-Api-Key, okuma──────┐
 Tarayıcı ──HTML──► admin/ (Flask) ─────────Bearer access token────┼─► backend/ api → service ─┬─► repositories ─► PostgreSQL
-Mobil (ileride) ──JSON────────────────────Bearer access token────┘                          └─► integrations ─► S3 / Google / Turnstile
+Mobil (ileride) ──JSON────────────────────Bearer access token────┘                          └─► integrations ─► S3 / Google / Turnstile / Cloudflare
 Tarayıcı ◄── dosyalar doğrudan depodan (/media/); veritabanında yalnızca depolama anahtarı durur
 ```
 
@@ -22,7 +22,7 @@ import-linter ile yasaklanmıştır.
 | `app.api` | HTTP: giriş doğrulama (Pydantic, `extra="forbid"`), kimlik ve izin denetimi, şemaya çevirme | `authorize` (koruyucu), `permissions.RULES`, `Presenter`, `schemas/*` |
 | `app.service` | İş kuralları (use case'ler). Her modülün kendi sınıfı vardır. | `ArticleService`, `FileService`, `AuthService`, `NamedEntityService[T]`, `ServiceRegistry` |
 | `app.repositories` | Satır okuma ve yazma; commit etmez | `SqlRepository[T]`, `UnitOfWork`, modül repository'leri |
-| `app.integrations` | Dış servis adaptörleri (soyut sınıf + somut uygulama) | `FileStorage` → `S3FileStorage` / `LocalFileStorage`, `IdentityVerifier` → `GoogleIdTokenVerifier`, `CaptchaVerifier` |
+| `app.integrations` | Dış servis adaptörleri (soyut sınıf + somut uygulama) | `FileStorage` → `S3FileStorage` / `LocalFileStorage`, `IdentityVerifier` → `GoogleIdTokenVerifier`, `CaptchaVerifier`, `CloudflareAnalyticsClient` + `CachedCloudflare` |
 | `app.models` | SQLAlchemy modelleri ve veritabanı kısıtları | `Entity`, `TimestampMixin`, `SlugMixin`, `PublishableMixin` |
 | `app.core` | Ayarlar, hata türleri, loglama, saat, sayfalama, hız sınırı | `Settings`, `AppError` ailesi, `Clock`, `Page[T]` |
 
@@ -69,6 +69,18 @@ Ayrıntılar `docs/security.md` dosyasında. Kısaca:
 - Refresh token opak ve tek kullanımlıktır. Her kullanımda yenilenir; tekrar kullanılırsa oturum
   iptal edilir.
 - Rol her istekte veritabanından okunur.
+
+## Ziyaret sayıları (ADR 0002)
+
+- Ziyaret ve sayfa görüntüleme Cloudflare Web Analytics'ten gelir; site bunları kendisi saymaz.
+- Backend'in `lifespan`'ındaki `CloudflareHistoryTask`, açılıştan 2 dakika sonra ve sonra 6 saatte
+  bir Cloudflare'in günlük sayılarını `cloudflare_daily_stats` tablosuna yazar. Ortam `test` ise ya da
+  üç Cloudflare ayarından biri eksikse başlamaz. Canlıda birden çok worker vardır; PostgreSQL
+  advisory lock (`Database.exclusive`) bir turu tek worker'a bırakır.
+- Panel sayıları yalnızca API'den okur: `GET /analytics/cloudflare` (7/30/90 gün, canlı) ve
+  `GET /analytics/cloudflare/history` (kayıtlı günler, tarih aralığı).
+- Tıklamaları site sayar ve süzer (`site/app/clicks.py`), her dakika `POST /analytics/events` ile
+  backend'e gönderir.
 
 ## Yasak bağımlılıklar (testle denetlenir)
 

@@ -1,8 +1,10 @@
+from collections.abc import Callable
 from pathlib import Path
 
 import httpx
 import pytest
 import respx
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.config import Settings
@@ -87,3 +89,17 @@ def test_empty_env_values_count_as_not_set(monkeypatch: pytest.MonkeyPatch) -> N
     settings = Settings()  # type: ignore[call-arg]
     assert settings.turnstile_site_key == ""
     assert str(settings.api_base_url) == "http://localhost:8000/"
+
+
+def test_cloudflare_beacon_is_blocked_unless_turned_on(
+    make_app: Callable[..., FastAPI], api: respx.MockRouter
+) -> None:
+    """Spec 0002: Cloudflare Web Analytics counts only when its beacon may run and report."""
+    api.get(ARTICLES_URL).mock(return_value=httpx.Response(200, json=page([])))
+    off = TestClient(make_app()).get("/").headers["content-security-policy"]
+    assert "cloudflareinsights" not in off and "connect-src" not in off
+    app = make_app(cloudflare_web_analytics_beacon=True)
+    on = TestClient(app).get("/").headers["content-security-policy"]
+    assert "script-src 'self' https://static.cloudflareinsights.com" in on
+    assert "connect-src 'self' https://cloudflareinsights.com" in on
+    assert "unsafe-inline" not in on

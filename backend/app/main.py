@@ -3,8 +3,10 @@
 Run with:  uvicorn app.main:create_app --factory
 """
 
+import asyncio
 import contextlib
 import logging
+import threading
 from collections.abc import AsyncIterator
 
 from fastapi import FastAPI, Request
@@ -114,6 +116,66 @@ class AuditMiddleware:
             logger.exception("audit log entry could not be written")
 
 
+class CloudflareHistoryTask:
+    """Cloudflare's daily numbers into the database (spec 0002 CB-3): FIRST_DELAY_SECONDS after
+    start, then every EVERY_SECONDS. The first run fills the ~6 months Cloudflare still has.
+
+    `stopping` is set at shutdown: a run waiting between two days ends at once. One failed run
+    never stops the next ones, and the task never takes the API down. Every worker starts the
+    task; a database lock lets only one of them run at a time."""
+
+    FIRST_DELAY_SECONDS = 120
+    EVERY_SECONDS = 6 * 60 * 60
+    LOCK_NAME = "cloudflare-history"
+
+    def __init__(self, container: ServiceContainer) -> None:
+        self._container = container
+        self.stopping = threading.Event()
+        self._task: asyncio.Task[None] | None = None
+
+    @staticmethod
+    def wanted(container: ServiceContainer) -> bool:
+        """Only with the three Cloudflare settings, and never in the test environment."""
+        return container.deps.cloudflare is not None and container.settings.environment != "test"
+
+    def start(self) -> None:
+        self._task = asyncio.create_task(self._loop())
+
+    async def stop(self) -> None:
+        self.stopping.set()
+        if self._task is not None:
+            self._task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._task
+            self._task = None
+
+    def run_once(self) -> None:
+        # Production runs several workers, each with this task: one run at a time does the work.
+        with self._container.deps.database.exclusive(self.LOCK_NAME) as mine:
+            if not mine:
+                return
+            with self._container.scope() as services:
+                run = services.cloudflare_history.run_once(self.stopping.wait)
+        if run.skipped:
+            return
+        logger.info(
+            "cloudflare history: %d planned, %d saved, %d failed%s",
+            run.planned,
+            run.saved,
+            run.failed,
+            f", stopped: {run.stopped}" if run.stopped else "",
+        )
+
+    async def _loop(self) -> None:
+        await asyncio.sleep(self.FIRST_DELAY_SECONDS)
+        while not self.stopping.is_set():
+            try:
+                await run_in_threadpool(self.run_once)
+            except Exception:  # one bad run must not stop the next ones
+                logger.exception("cloudflare history run failed")
+            await asyncio.sleep(self.EVERY_SECONDS)
+
+
 def _lifespan(container: ServiceContainer):  # type: ignore[no-untyped-def]
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -126,9 +188,14 @@ def _lifespan(container: ServiceContainer):  # type: ignore[no-untyped-def]
                     logger.info("initial super admins added", extra={"count": len(added)})
             except SQLAlchemyError:
                 logger.exception("could not add the initial super admins")
+        history = CloudflareHistoryTask(container)
+        if CloudflareHistoryTask.wanted(container):
+            history.start()
+        app.state.cloudflare_history = history
         try:
             yield
         finally:
+            await history.stop()
             container.close()
 
     return lifespan

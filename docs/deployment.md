@@ -42,6 +42,7 @@ mkdir -p data/storage && chmod 700 data
 cp deploy/env.production.example .env && chmod 600 .env
 python3 scripts/set_env.py --server --security
 python3 scripts/set_env.py --google                 # panel adresi: https://admin.example.com
+python3 scripts/set_env.py --cloudflare             # ziyaret sayıları (aşağıda "Cloudflare Web Analytics")
 nano .env                                           # SITE_PUBLIC_BASE_URL, ADMIN_PUBLIC_URL, INITIAL_SUPERADMINS
 grep -v '^#' .env | grep -v '^$' | cut -d= -f1      # yalnızca adlar
 ```
@@ -75,6 +76,32 @@ sudo ln -s /etc/nginx/sites-available/admin.example.com /etc/nginx/sites-enabled
 sudo nginx -t && sudo systemctl reload nginx
 sudo certbot --nginx -d example.com -d admin.example.com
 ```
+
+## Cloudflare Web Analytics (ziyaret sayıları)
+
+Bu şablondan yapılan projelerde ziyaret ve sayfa görüntülemeyi site değil, Cloudflare sayar
+(ADR 0002). Kurulum:
+
+1. Cloudflare panelinde: **Analytics & Logs > Web Analytics**. Site eklenir ve "automatic setup"
+   açılır; Cloudflare betiğini proxy'lediği sayfalara kendisi koyar.
+2. `.env`'de `CLOUDFLARE_WEB_ANALYTICS_BEACON=true`. Bu, sitenin CSP'sinde Cloudflare'in betiğine ve
+   rapor adresine izin verir. Kapalıyken Cloudflare hiçbir şey sayamaz.
+3. Bir API token oluşturulur: **My Profile > API Tokens > Create Custom Token**, izin yalnızca
+   "Account > Account Analytics > Read". Hesap kimliği (Account ID) ve sitenin "site tag" değeri
+   (Web Analytics'te sitenin JS parçasındaki `token`) 32 onaltılık karakterdir.
+4. Sunucuda: `python3 scripts/set_env.py --cloudflare` (token ekranda görünmez), sonra
+   `docker compose -f docker-compose.prod.yaml up -d backend site`.
+5. Kontrol: backend açıldıktan yaklaşık 2 dakika sonra loglarda
+   `cloudflare history: N planned, N saved, 0 failed` satırı görünür. İlk tur Cloudflare'in elinde
+   kalan yaklaşık 6 ayı (182 gün) çeker; sonra her 6 saatte bir son iki gün yenilenir. Paneldeki
+   günlük sayılar Cloudflare panelindekilerle aynı olmalı.
+
+Notlar:
+- `cloudflare_daily_stats` tablosu kalıcıdır; Cloudflare 184 günden eskisini sildiği için bu
+  tablo **yedeğe dahildir** ve geri getirilemez. Canlı veritabanı hiçbir zaman yerelden yazılmaz.
+- Token yoksa ya da reddedilirse panel bunu açıkça söyler, site ve panel çalışmaya devam eder.
+- `migrate` servisi `0002_cloudflare_daily_stats` migration'ını uygular; güncellemeden önce
+  veritabanı yedeği alınır.
 
 ## Güncelleme
 
